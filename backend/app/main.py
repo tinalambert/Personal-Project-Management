@@ -1,11 +1,12 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.database import init_db
-from app.routes import api_router, static_router
-from app.routes.static import get_static_dir
+from backend.app.database import init_db
+from backend.app.routes.board import router as board_router
 
 
 @asynccontextmanager
@@ -14,32 +15,47 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(lifespan=lifespan)
-
-
-def _mount_static_assets(static_dir) -> None:
-    next_assets = static_dir / "_next"
-    if next_assets.exists():
-        app.mount("/_next", StaticFiles(directory=next_assets), name="next-assets")
-    static_assets = static_dir / "static"
-    if static_assets.exists():
-        app.mount("/static", StaticFiles(directory=static_assets), name="static-assets")
-
-
-STATIC_DIR = get_static_dir()
-if STATIC_DIR:
-    _mount_static_assets(STATIC_DIR)
+app = FastAPI(title="Project Management MVP", lifespan=lifespan)
+frontend_export = Path(__file__).resolve().parents[2] / "frontend" / "out"
 
 
 @app.get("/health")
-def health_check() -> dict:
+def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/api/hello")
-def hello() -> dict:
-    return {"message": "Hello from FastAPI"}
+@app.get("/api/example")
+def example() -> dict[str, str]:
+    return {"message": "Project Management API"}
 
 
-app.include_router(api_router)
-app.include_router(static_router)
+app.include_router(board_router)
+
+
+def index() -> str:
+    return """
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Project Management MVP</title>
+  </head>
+  <body>
+    <main>
+      <h1>Project Management MVP</h1>
+      <p>The FastAPI scaffold is running.</p>
+    </main>
+  </body>
+</html>
+"""
+
+
+if frontend_export.is_dir():
+    app.mount(
+        "/",
+        StaticFiles(directory=frontend_export, html=True),
+        name="frontend",
+    )
+else:
+    app.get("/", response_class=HTMLResponse)(index)

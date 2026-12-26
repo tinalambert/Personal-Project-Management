@@ -1,54 +1,93 @@
-# Frontend overview
+# Frontend guidance
 
-## Stack
-- Next.js 16 App Router
-- React 19
-- TypeScript
-- Tailwind CSS v4 (via @tailwindcss/postcss)
-- Drag-and-drop via @dnd-kit
-- Unit testing with Vitest and Testing Library
-- E2E testing with Playwright
+## Purpose
 
-## Entry points
-- App shell: src/app/layout.tsx
-- Home route: src/app/page.tsx (renders the Kanban board)
-- Global styles: src/app/globals.css
+The frontend is a Next.js 16 / React 19 client for the Project Management MVP. It presents a single Kanban board, login state, card and column controls, drag-and-drop, and an AI chat sidebar.
 
-## UI components
-- KanbanBoard: src/components/KanbanBoard.tsx
-  - Owns board state (initialData from lib/kanban)
-  - Handles drag-and-drop, column rename, add/delete cards
-  - Uses DndContext + DragOverlay
-- KanbanColumn: src/components/KanbanColumn.tsx
-  - Droppable column surface
-  - Renders column header, cards list, and NewCardForm
-- KanbanCard: src/components/KanbanCard.tsx
-  - Sortable card
-  - Displays title/details and a remove button
-- KanbanCardPreview: src/components/KanbanCardPreview.tsx
-  - Visual preview used in drag overlay
-- NewCardForm: src/components/NewCardForm.tsx
-  - Inline form to add cards (title required, details optional)
+## Architecture
 
-## Data model and utilities
-- Kanban data types and helpers: src/lib/kanban.ts
-  - Types: Card, Column, BoardData
-  - initialData: demo board content
-  - moveCard: reorders/moves cards across columns
-  - createId: generates random IDs for cards
+- `src/app/page.tsx`
+  - Owns authentication, board loading, chat state, mutations, and top-level error state.
+  - Uses the hardcoded MVP credentials `user` / `password`.
+- `src/app/layout.tsx`
+  - Defines page metadata and loads the Manrope and Space Grotesk fonts.
+- `src/app/globals.css`
+  - Defines Tailwind imports and application color variables.
+- `src/components/KanbanBoard.tsx`
+  - Owns drag-and-drop context and coordinates board-level mutations.
+- `src/components/KanbanColumn.tsx`
+  - Renders a fixed board column, rename input, card list, and add-card form.
+- `src/components/KanbanCard.tsx`
+  - Renders sortable cards and delete controls.
+- `src/components/KanbanCardPreview.tsx`
+  - Renders the drag overlay.
+- `src/components/ChatSidebar.tsx`
+  - Renders chat history, loading state, errors, and message submission.
+- `src/components/NewCardForm.tsx`
+  - Handles inline card creation.
+- `src/lib/kanban.ts`
+  - Defines board types, seed data, id prefix helpers, card movement, and location lookup.
+- `src/lib/api.ts`
+  - Wraps backend fetch calls and converts backend board ids to frontend-prefixed ids.
+- `src/test/setup.ts`
+  - Configures the Vitest jsdom test environment.
+- `tests/kanban.spec.ts`
+  - Contains Playwright coverage for the user-facing board.
 
-## Tests
-- Unit tests
-  - src/components/KanbanBoard.test.tsx
-  - src/lib/kanban.test.ts
-- Test setup: src/test/setup.ts
-- E2E tests: tests/kanban.spec.ts
+## Runtime state
 
-## Build and scripts
-- Scripts: package.json
-  - dev, build, start, lint
-  - test:unit, test:e2e, test:all
+- Board and chat state are currently held in React state.
+- The frontend calls the backend for board loading and mutations when it is available.
+- Login state is client-only for the MVP and does not use a persistent token.
+- Logout clears board and chat state.
+- Backend errors should be surfaced in the existing board or chat error areas.
 
-## Notes
-- The current frontend is a standalone demo that uses in-memory state only.
-- Styling uses CSS variables defined in globals.css to match the shared color scheme.
+## Backend integration
+
+- API calls use relative `/api/*` URLs unless `NEXT_PUBLIC_API_BASE` is set.
+- Mutating API calls send `X-User` with the active username.
+- Backend numeric ids are prefixed for drag-and-drop:
+  - Columns use `col-`.
+  - Cards use `card-`.
+- Strip prefixes with `fromColumnId` or `fromCardId` before numeric API parameters.
+- `toBoardData` converts API payloads into the frontend `BoardData` shape.
+
+## Drag and drop
+
+- `@dnd-kit/core` and `@dnd-kit/sortable` provide drag-and-drop behavior.
+- `KanbanBoard` computes the next column and card position, updates local state, and invokes the mutation callback.
+- `findCardLocation` resolves the resulting column and card position.
+- Preserve existing id metadata behavior when changing drag-and-drop; cross-column and same-column moves use different target resolution.
+
+## Build and serving
+
+- Next.js uses static export in `next.config.ts`.
+- Static export settings include `output: "export"`, trailing slashes, and unoptimized images.
+- The backend will serve the exported site at `/`; API routes remain under `/api`.
+
+## Styling
+
+- Use Tailwind CSS 4 utility classes and existing global CSS variables.
+- Preserve the project color scheme:
+  - Accent yellow: `#ecad0a`
+  - Primary blue: `#209dd7`
+  - Secondary purple: `#753991`
+  - Dark navy: `#032147`
+  - Gray text: `#888888`
+- Prefer existing spacing, border, shadow, and typography patterns.
+
+## Testing
+
+- Unit/component tests use Vitest, jsdom, React Testing Library, and jest-dom.
+- Test files live next to source under `src/**/*.test.ts` or `src/**/*.test.tsx`.
+- Playwright uses Chromium and targets the backend-served app at port 8000.
+
+Commands:
+
+```bash
+npm run lint
+npm run test:unit
+npm run build
+npm run test:e2e
+npm run test:all
+```

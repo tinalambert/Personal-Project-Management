@@ -1,6 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 
-APP_NAME="pm-app"
-
-docker rm -f "$APP_NAME" >/dev/null 2>&1 || true
+docker rm -f pm-app >/dev/null 2>&1 || true

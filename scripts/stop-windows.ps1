@@ -1,5 +1,2 @@
-$ErrorActionPreference = "Stop"
-
-$appName = "pm-app"
-
-docker rm -f $appName *>$null
+$ErrorActionPreference = "SilentlyContinue"
+docker rm -f pm-app

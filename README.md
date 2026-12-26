@@ -1,19 +1,33 @@
 # Project Management MVP
 
-## Local run (Docker)
+## Run locally
 
-- Mac: scripts/start-mac.sh
-- Linux: scripts/start-linux.sh
-- Windows: scripts/start-windows.ps1
+Mac:
 
-The backend will be available at http://localhost:8000
+```bash
+./scripts/start-mac.sh
+```
 
-## Stop container
+Linux:
 
-- Mac: scripts/stop-mac.sh
-- Linux: scripts/stop-linux.sh
-- Windows: scripts/stop-windows.ps1
+```bash
+./scripts/start-linux.sh
+```
 
-## Integration tests
+Windows PowerShell:
 
-Set PM_BASE_URL to the running backend URL (for example http://localhost:8000) before running integration tests.
+```powershell
+.\scripts\start-windows.ps1
+```
+
+Open `http://127.0.0.1:8000`.
+
+Stop the container:
+
+```bash
+./scripts/stop-mac.sh
+```
+
+Use the matching Linux or Windows stop script on other platforms.
+
+Board data is stored in the Docker volume `pm-data` and survives container rebuilds.

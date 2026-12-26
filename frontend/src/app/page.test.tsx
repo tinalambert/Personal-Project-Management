@@ -49,6 +49,26 @@ describe("Home page", () => {
         vi.restoreAllMocks();
     });
 
+    it("shows a retryable error when the board cannot be loaded", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValue({
+            ok: false,
+            status: 404,
+            text: async () => "Not found",
+        } as Response);
+
+        render(<Home />);
+        await userEvent.type(screen.getByPlaceholderText("user"), "user");
+        await userEvent.type(screen.getByPlaceholderText("password"), "password");
+        await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+        expect(
+            await screen.findByRole("heading", { name: "Unable to load your board" })
+        ).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+        expect(screen.queryByText("Loading your board")).not.toBeInTheDocument();
+        vi.restoreAllMocks();
+    });
+
     it("applies chat updates to the board", async () => {
         vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
             const url = String(input);

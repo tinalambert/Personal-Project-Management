@@ -1,41 +1,25 @@
-FROM node:20-slim AS frontend-build
+FROM node:22-bookworm-slim AS frontend-build
 
-WORKDIR /app/frontend
+WORKDIR /frontend
 
-COPY frontend/package.json frontend/package-lock.json /app/frontend/
+COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 
-COPY frontend /app/frontend
+COPY frontend/ ./
 RUN npm run build
 
-FROM python:3.12-slim
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS runtime
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PM_STATIC_DIR=/app/frontend/out
+WORKDIR /app
 
-WORKDIR /app/backend
+COPY pyproject.toml uv.lock* ./
+RUN uv sync --frozen --no-dev
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+COPY backend ./backend
+COPY --from=frontend-build /frontend/out ./frontend/out
 
-RUN pip install --no-cache-dir uv
-
-COPY backend/requirements.txt /app/backend/requirements.txt
-RUN uv pip install --system -r /app/backend/requirements.txt
-
-COPY backend /app/backend
-COPY --from=frontend-build /app/frontend/out /app/frontend/out
-
-RUN useradd -m -u 1000 appuser && \
-    mkdir -p /app/backend/data && \
-    chown -R appuser:appuser /app
-
-USER appuser
-
+ENV PATH="/app/.venv/bin:$PATH"
+ENV PM_DATABASE_PATH="/data/kanban.sqlite3"
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:8000/health || exit 1
-
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]

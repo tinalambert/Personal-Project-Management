@@ -1,11 +1,13 @@
 $ErrorActionPreference = "Stop"
+Set-Location (Join-Path $PSScriptRoot "..")
 
-$appName = "pm-app"
-$imageName = "pm-app"
-$rootDir = Resolve-Path "$PSScriptRoot\.."
+docker rm -f pm-app 2>$null
+docker build -t pm-app .
 
-docker build -t $imageName $rootDir
+if (Test-Path ".env") {
+    docker run -d --name pm-app --env-file .env -p 8000:8000 -v pm-data:/data pm-app
+} else {
+    docker run -d --name pm-app -p 8000:8000 -v pm-data:/data pm-app
+}
 
-docker rm -f $appName *>$null
-
-docker run --name $appName --env-file "$rootDir\.env" -p 8000:8000 $imageName
+Write-Host "PM app started at http://127.0.0.1:8000"

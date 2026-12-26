@@ -1,13 +1,15 @@
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 
-APP_NAME="pm-app"
-IMAGE_NAME="pm-app"
-SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-ROOT_DIR=$(cd "$SCRIPT_DIR/.." && pwd)
+cd "$(dirname "$0")/.."
 
-docker build -t "$IMAGE_NAME" "$ROOT_DIR"
+docker rm -f pm-app >/dev/null 2>&1 || true
+docker build -t pm-app .
 
-docker rm -f "$APP_NAME" >/dev/null 2>&1 || true
+if [[ -f .env ]]; then
+  docker run -d --name pm-app --env-file .env -p 8000:8000 -v pm-data:/data pm-app
+else
+  docker run -d --name pm-app -p 8000:8000 -v pm-data:/data pm-app
+fi
 
-docker run --name "$APP_NAME" --env-file "$ROOT_DIR/.env" -p 8000:8000 "$IMAGE_NAME"
+echo "PM app started at http://127.0.0.1:8000"
