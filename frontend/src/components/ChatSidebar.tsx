@@ -31,7 +31,7 @@ export const ChatSidebar = ({
   };
 
   return (
-    <aside className="flex max-h-[calc(100vh-160px)] flex-col overflow-hidden rounded-[28px] border border-[var(--stroke)] bg-white/90 p-5 shadow-[var(--shadow)] backdrop-blur">
+    <aside className="flex flex-col rounded-[28px] border border-[var(--stroke)] bg-white/90 p-5 shadow-[var(--shadow)] backdrop-blur">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[var(--gray-text)]">
@@ -46,7 +46,7 @@ export const ChatSidebar = ({
         </div>
       </div>
 
-      <div className="mt-5 flex flex-1 flex-col gap-3 overflow-y-auto rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] p-4">
+      <div className="mt-5 flex min-h-32 max-h-80 flex-col gap-3 overflow-y-auto rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] p-4">
         {messages.length === 0 ? (
           <p className="text-sm leading-6 text-[var(--gray-text)]">
             Ask the assistant to create, move, or update cards.

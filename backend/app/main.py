@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.app.database import init_db
 from backend.app.routes.board import router as board_router
+from backend.app.routes.chat import router as chat_router
 
 
 @asynccontextmanager
@@ -30,6 +31,7 @@ def example() -> dict[str, str]:
 
 
 app.include_router(board_router)
+app.include_router(chat_router)
 
 
 def index() -> str:

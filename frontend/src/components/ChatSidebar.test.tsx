@@ -33,4 +33,20 @@ describe("ChatSidebar", () => {
 
     expect(handleSend).toHaveBeenCalledWith("Add a card");
   });
+
+  it("shows errors and disables submission while sending", () => {
+    render(
+      <ChatSidebar
+        messages={[]}
+        onSend={() => undefined}
+        isSending
+        error="Unable to reach the assistant right now."
+      />
+    );
+
+    expect(
+      screen.getByText("Unable to reach the assistant right now.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sending" })).toBeDisabled();
+  });
 });

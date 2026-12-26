@@ -1,16 +1,27 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { vi } from "vitest";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { initialData, type BoardData } from "@/lib/kanban";
 
 const getFirstColumn = () => screen.getAllByTestId(/column-/i)[0];
 
 describe("KanbanBoard", () => {
-  const renderBoard = () => {
+  const renderBoard = (
+    onEditCard?: (cardId: string, title: string, details: string) => void,
+    onRenameColumn?: (columnId: string, title: string) => void
+  ) => {
     const Wrapper = () => {
       const [board, setBoard] = useState<BoardData>(() => initialData);
-      return <KanbanBoard board={board} onBoardChange={setBoard} />;
+      return (
+        <KanbanBoard
+          board={board}
+          onBoardChange={setBoard}
+          onEditCard={onEditCard}
+          onRenameColumn={onRenameColumn}
+        />
+      );
     };
 
     render(<Wrapper />);
@@ -21,13 +32,17 @@ describe("KanbanBoard", () => {
     expect(screen.getAllByTestId(/column-/i)).toHaveLength(5);
   });
 
-  it("renames a column", async () => {
-    renderBoard();
+  it("saves a column rename on blur", async () => {
+    const onRenameColumn = vi.fn();
+    renderBoard(undefined, onRenameColumn);
     const column = getFirstColumn();
     const input = within(column).getByLabelText("Column title");
     await userEvent.clear(input);
     await userEvent.type(input, "New Name");
+    await userEvent.tab();
+
     expect(input).toHaveValue("New Name");
+    expect(onRenameColumn).toHaveBeenCalledWith("col-backlog", "New Name");
   });
 
   it("adds and removes a card", async () => {
@@ -53,5 +68,25 @@ describe("KanbanBoard", () => {
     await userEvent.click(deleteButton);
 
     expect(within(column).queryByText("New card")).not.toBeInTheDocument();
+  });
+
+  it("submits edited card fields", async () => {
+    const onEditCard = vi.fn();
+    renderBoard(onEditCard);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Edit Align roadmap themes" })
+    );
+    await userEvent.clear(screen.getByLabelText("Card title"));
+    await userEvent.type(screen.getByLabelText("Card title"), "Updated roadmap");
+    await userEvent.clear(screen.getByLabelText("Card details"));
+    await userEvent.type(screen.getByLabelText("Card details"), "New notes");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onEditCard).toHaveBeenCalledWith(
+      "card-1",
+      "Updated roadmap",
+      "New notes"
+    );
   });
 });

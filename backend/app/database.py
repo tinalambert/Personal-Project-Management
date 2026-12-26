@@ -163,3 +163,52 @@ def seed_default_board(connection: sqlite3.Connection) -> None:
                 for position, (card_title, details) in enumerate(cards)
             ],
         )
+
+
+def fetch_board_payload(connection: sqlite3.Connection, board_id: int) -> dict:
+    board = connection.execute(
+        "SELECT id, title FROM boards WHERE id = ?",
+        (board_id,),
+    ).fetchone()
+    column_rows = connection.execute(
+        'SELECT id, title, position FROM "columns" WHERE board_id = ? ORDER BY position',
+        (board_id,),
+    ).fetchall()
+    card_rows = connection.execute(
+        """
+        SELECT cards.id, cards.column_id, cards.title, cards.details
+        FROM cards
+        JOIN "columns" ON "columns".id = cards.column_id
+        WHERE "columns".board_id = ?
+        ORDER BY cards.column_id, cards.position
+        """,
+        (board_id,),
+    ).fetchall()
+
+    cards = {
+        str(row["id"]): {
+            "id": str(row["id"]),
+            "title": row["title"],
+            "details": row["details"],
+        }
+        for row in card_rows
+    }
+    cards_by_column: dict[int, list[str]] = {
+        int(row["id"]): [] for row in column_rows
+    }
+    for row in card_rows:
+        cards_by_column[int(row["column_id"])].append(str(row["id"]))
+
+    return {
+        "board": {"id": str(board["id"]), "title": board["title"]},
+        "columns": [
+            {
+                "id": str(row["id"]),
+                "title": row["title"],
+                "position": row["position"],
+                "cardIds": cards_by_column[int(row["id"])],
+            }
+            for row in column_rows
+        ],
+        "cards": cards,
+    }

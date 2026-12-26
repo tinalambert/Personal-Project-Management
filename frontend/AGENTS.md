@@ -18,11 +18,11 @@ The frontend is a Next.js 16 / React 19 client for the Project Management MVP. I
 - `src/components/KanbanColumn.tsx`
   - Renders a fixed board column, rename input, card list, and add-card form.
 - `src/components/KanbanCard.tsx`
-  - Renders sortable cards and delete controls.
+  - Renders sortable cards, inline editing, and delete controls.
 - `src/components/KanbanCardPreview.tsx`
   - Renders the drag overlay.
 - `src/components/ChatSidebar.tsx`
-  - Renders chat history, loading state, errors, and message submission.
+  - Renders the chat panel below the board, including history, loading state, errors, and message submission.
 - `src/components/NewCardForm.tsx`
   - Handles inline card creation.
 - `src/lib/kanban.ts`
@@ -81,6 +81,7 @@ The frontend is a Next.js 16 / React 19 client for the Project Management MVP. I
 - Unit/component tests use Vitest, jsdom, React Testing Library, and jest-dom.
 - Test files live next to source under `src/**/*.test.ts` or `src/**/*.test.tsx`.
 - Playwright uses Chromium and targets the backend-served app at port 8000.
+- Browser tests use the shared persistent board sequentially and clean up test mutations.
 
 Commands:
 

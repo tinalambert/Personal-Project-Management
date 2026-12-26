@@ -5,6 +5,8 @@ The backend is a FastAPI application packaged with the repository.
 - Entry point and lifespan: `backend/app/main.py`
 - SQLite connection, schema initialization, and demo seed: `backend/app/database.py`
 - Board and card endpoints: `backend/app/routes/board.py`
+- OpenRouter client and structured board actions: `backend/app/ai.py` and `backend/app/ai_actions.py`
+- Chat endpoint: `backend/app/routes/chat.py`
 - Request validation models: `backend/app/models.py`
 - Package manager: uv
 - Runtime: Python 3.12

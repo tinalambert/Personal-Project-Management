@@ -23,7 +23,7 @@ Status: complete
 - [x] Review the existing Next.js frontend architecture and test setup.
 - [x] Enrich this plan with detailed steps, tests, and success criteria.
 - [x] Create frontend/AGENTS.md that accurately describes the frontend.
-- [ ] Get user approval before starting Part 2.
+- [x] Get user approval before starting Part 2.
 
 ### Tests
 
@@ -33,7 +33,7 @@ Status: complete
 
 - The plan is actionable and the implementation phases have explicit stop points.
 - Frontend guidance reflects the current source tree and tooling.
-- The user approves Part 1 and Part 2 may begin.
+- The user approved Part 2 and implementation began.
 
 ## Part 2: Docker and FastAPI scaffolding
 
@@ -69,7 +69,7 @@ Status: complete; Docker build and container endpoints verified. Linux/Windows s
 ### Success criteria
 
 - `docker build -t pm-app .` succeeds.
-- `docker run --name pm-app -p 8000:8000 pm-app` serves the app.
+- `docker run --name pm-app -p 8000:8000 --env-file .env -v pm-data:/data pm-app` serves the app with persistent data.
 - `/health` and `/api/example` return successful responses.
 - `/` returns a valid HTML page.
 - The container can be stopped with the platform script.
@@ -89,7 +89,7 @@ Status: complete
 
 ### Tests
 
-- [x] Run all existing frontend unit tests (12 passed).
+- [x] Run the frontend unit tests.
 - [x] Run frontend lint and static export build.
 - [x] Add integration coverage for the backend-served `/` page and API routes.
 - [x] Verify the login page, board heading, and five columns in Playwright using mocked board data.
@@ -104,22 +104,21 @@ Status: complete
 
 ## Part 4: Login experience
 
-Status: not started
+Status: complete
 
 ### Implementation
 
-1. Replace or retain the existing login screen and hardcode `user` / `password`.
-2. Show the login screen for unauthenticated users.
-3. Show the Kanban board after successful login.
-4. Add logout behavior that clears session UI state.
-5. Keep board and chat state scoped to the active browser session.
+1. [x] Retain the existing login screen and hardcode `user` / `password`.
+2. [x] Show the login screen for unauthenticated users.
+3. [x] Show the Kanban board after successful login.
+4. [x] Add logout behavior that clears session UI state.
+5. [x] Keep board and chat state scoped to the active browser session.
 
 ### Tests
 
-- Unit test valid login.
-- Unit test invalid login and validation.
-- Unit test logout state reset.
-- Playwright test unauthenticated, login, board, and logout flow.
+- [x] Unit test valid and invalid login.
+- [x] Unit test logout state reset.
+- [x] Playwright test unauthenticated, login, board, and logout flow.
 
 ### Success criteria
 
@@ -141,8 +140,8 @@ Status: complete; schema approved
 
 ### Tests
 
-- Validate the schema JSON structure.
-- Validate required entities and ownership fields.
+- [x] Validate the schema JSON structure.
+- [x] Validate required entities and ownership fields.
 
 ### Success criteria
 
@@ -157,11 +156,12 @@ Status: complete
 ### Implementation
 
 1. [x] Create the SQLite database and schema on startup.
-2. [x] Implement board read behavior.
-3. [x] Implement column rename behavior.
-4. [x] Implement card create, read, update, move, and delete behavior.
-5. [x] Scope operations to the MVP/default user and owning board.
-6. [x] Add request validation and HTTP error responses.
+2. [x] Keep SQLite connections usable across FastAPI worker threads.
+3. [x] Implement board read behavior.
+4. [x] Implement column rename behavior.
+5. [x] Implement card create, read, update, move, and delete behavior.
+6. [x] Scope operations to the MVP/default user and owning board.
+7. [x] Add request validation and HTTP error responses.
 
 ### API shape
 
@@ -178,6 +178,7 @@ Status: complete
 - [x] Integration test column rename.
 - [x] Integration test card create, edit, move, and delete.
 - [x] Integration test user scoping, invalid requests, and missing resources.
+- [x] Test concurrent requests against SQLite.
 - [x] Verify board data survives replacing the Docker container.
 
 ### Success criteria
@@ -186,107 +187,111 @@ Status: complete
 - Card and column operations are scoped to the owning user.
 - Backend, live-container, and Playwright tests pass.
 
-The UI now displays an actionable error and retry button instead of staying on the loading screen if the board request fails.
-
 ## Part 7: Frontend and backend integration
 
-Status: not started
+Status: complete
 
 ### Implementation
 
-1. Replace demo-state-only operations with `/api/board`, column, and card calls.
-2. Convert backend numeric ids to prefixed frontend ids for drag-and-drop stability.
-3. Strip frontend prefixes before API calls.
-4. Use optimistic UI updates where useful without masking server failures.
-5. Re-fetch the board after failed mutations and refresh after successful mutations.
-6. Run Playwright against the backend-served frontend.
+1. [x] Use backend APIs for board, column rename, and card operations.
+2. [x] Prefix backend numeric ids for drag-and-drop and strip prefixes for API requests.
+3. [x] Use optimistic updates where appropriate without hiding failures.
+4. [x] Support inline card editing and save column renames on blur or Enter.
+5. [x] Refresh after mutations and display backend errors.
+6. [x] Show a retryable error state when the initial board load fails.
+7. [x] Run Playwright against the backend-served frontend.
 
 ### Tests
 
-- Update frontend unit tests for API-driven state.
-- Test id prefix conversion and board conversion.
-- Test card create, rename, delete, move, loading, and error states.
-- Run end-to-end Playwright flows through the backend.
+- [x] Test id prefix conversion and board conversion.
+- [x] Test card create, edit, rename, delete, move, loading, and error states.
+- [x] Run end-to-end Playwright flows through the backend.
+- [x] Verify card edits and column renames persist across reloads.
+- [x] Verify card action buttons stay within cards at desktop board width.
 
 ### Success criteria
 
-- Reloading preserves board changes.
-- Drag-and-drop updates card position and column.
-- Backend errors produce visible UI feedback.
+- Reloading preserves card edits and column renames.
+- Drag-and-drop persists card position and column changes.
+- Backend errors produce visible UI feedback and refresh authoritative board data.
+- Initial board-load failures show a retryable error instead of an indefinite loading screen.
+- The five board columns use the available width, with chat rendered below them.
 
 ## Part 8: OpenRouter connectivity
 
-Status: not started
+Status: complete
 
 ### Implementation
 
-1. Add an OpenRouter client in the backend.
-2. Read `OPENROUTER_API_KEY` from `.env`.
-3. Hardcode the OpenRouter base URL.
-4. Use `openai/gpt-oss-120b`.
-5. Add `POST /api/chat` with a minimal connectivity response.
+1. [x] Add an asynchronous OpenRouter client in the backend.
+2. [x] Read `OPENROUTER_API_KEY` from the process environment (Docker loads `.env`).
+3. [x] Hardcode the OpenRouter base URL.
+4. [x] Use `openai/gpt-oss-120b`.
+5. [x] Add `POST /api/chat` with request validation and provider error handling.
 
 ### Tests
 
-- Unit test missing API key returns HTTP 500.
-- Run a live OpenRouter `2+2` call when the key is available.
-- Skip the live test when the key is unavailable.
+- [x] Unit test missing API key returns HTTP 500.
+- [x] Run a live OpenRouter `2+2` call when the key is available.
+- [x] Skip the live test when the key is unavailable.
 
 ### Success criteria
 
-- Live OpenRouter connectivity is verified.
+- Live OpenRouter connectivity was verified with a `2+2` request.
 - Missing configuration fails clearly.
 - No API key is logged or committed.
 
 ## Part 9: Structured AI board updates
 
-Status: not started
+Status: complete; provider calls mocked in tests
 
 ### Implementation
 
-1. Define a structured chat response schema.
-2. Send current board JSON and conversation history to the model.
-3. Validate model output before applying changes.
-4. Support create, edit, move, and delete card actions.
-5. Persist validated actions and return the refreshed board.
+1. [x] Define a strict structured chat response schema.
+2. [x] Send the current board and conversation history to the model.
+3. [x] Validate model output before applying changes.
+4. [x] Support create, edit, move, and delete card actions.
+5. [x] Apply actions transactionally and return the refreshed board.
 
 ### Tests
 
-- Unit test schema validation.
-- Unit test each supported action.
-- Unit test invalid actions and unknown ids.
-- Integration test mocked end-to-end chat updates.
+- [x] Unit test structured response validation and supported actions.
+- [x] Test invalid structured output and unknown ids.
+- [x] Verify failed multi-action updates roll back atomically.
+- [x] Integration test mocked chat-driven board updates.
 
 ### Success criteria
 
 - AI responses produce only validated board updates.
-- Failed updates do not partially corrupt persisted data.
+- Failed updates roll back without partially changing persisted data.
 - The refreshed board matches the requested changes.
 
-## Part 10: AI chat sidebar
+## Part 10: AI chat panel
 
-Status: not started
+Status: complete
 
 ### Implementation
 
-1. Add or refine the sidebar chat UI.
-2. Display user and assistant history.
-3. Send the current history and user message to `/api/chat`.
-4. Apply the returned board and refresh immediately.
-5. Display loading and error states.
+1. [x] Render the chat panel below the full-width Kanban board.
+2. [x] Display conversation history and AI responses.
+3. [x] Send the current history and user message to `/api/chat`.
+4. [x] Apply the returned board immediately.
+5. [x] Display loading and error states.
+6. [x] Keep long conversation history in a bounded, independently scrollable area.
 
 ### Tests
 
-- Unit test message rendering and submit behavior.
-- Unit test sending, loading, and error states.
-- Integration test AI-triggered board updates with a mocked backend.
-- Playwright test chat interaction and reflected board changes.
+- [x] Unit test message rendering, submit, loading, and error states.
+- [x] Test AI board updates with mocked responses.
+- [x] Playwright test chat interaction and reflected board changes.
+- [x] Verify the chat panel appears below the board and spans its available width.
 
 ### Success criteria
 
-- The sidebar is stable, readable, and responsive.
+- The full-width board retains enough space for card content and actions.
+- The chat panel is stable and responsive below the board.
 - AI-created or moved cards appear immediately in the UI.
-- Chat remains usable when the backend returns an error.
+- Chat displays errors without blocking subsequent use.
 
 ## Verification commands
 
@@ -296,7 +301,7 @@ Run the smallest relevant test first, then the complete suite for the final phas
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run lint
 npm run test:unit
 npm run build
@@ -307,7 +312,7 @@ npm run test:all
 ### Backend
 
 ```bash
-PYTHONPATH=/absolute/path/to/repo pytest backend
+PYTHONPATH=. uv run pytest backend
 ```
 
 ### Container
@@ -315,7 +320,6 @@ PYTHONPATH=/absolute/path/to/repo pytest backend
 ```bash
 docker build -t pm-app .
 docker rm -f pm-app 2>/dev/null || true
-docker run -d --name pm-app --env-file .env -p 8000:8000 pm-app
+docker run -d --name pm-app --env-file .env -p 8000:8000 -v pm-data:/data pm-app
 curl -sf http://127.0.0.1:8000/health
-docker rm -f pm-app
 ```

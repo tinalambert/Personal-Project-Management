@@ -101,8 +101,8 @@ export default function Home() {
       await updateColumn(columnIdNumber, { title }, username);
     } catch (err) {
       if (process.env.NODE_ENV === "development") console.error(err);
+      await refreshBoard();
       setBoardError("Unable to save column changes.");
-      refreshBoard();
     }
   };
 
@@ -124,8 +124,8 @@ export default function Home() {
       refreshBoard();
     } catch (err) {
       if (process.env.NODE_ENV === "development") console.error(err);
+      await refreshBoard();
       setBoardError("Unable to add the card.");
-      refreshBoard();
     }
   };
 
@@ -139,8 +139,28 @@ export default function Home() {
       refreshBoard();
     } catch (err) {
       if (process.env.NODE_ENV === "development") console.error(err);
+      await refreshBoard();
       setBoardError("Unable to remove the card.");
-      refreshBoard();
+    }
+  };
+
+  const handleEditCard = async (
+    cardId: string,
+    title: string,
+    details: string
+  ) => {
+    const cardIdNumber = Number(fromCardId(cardId));
+    if (Number.isNaN(cardIdNumber)) {
+      setBoardError("Unable to save card changes.");
+      return;
+    }
+    try {
+      await updateCard(cardIdNumber, { title, details }, username);
+      await refreshBoard();
+    } catch (err) {
+      if (process.env.NODE_ENV === "development") console.error(err);
+      await refreshBoard();
+      setBoardError("Unable to save card changes.");
     }
   };
 
@@ -170,8 +190,8 @@ export default function Home() {
       refreshBoard();
     } catch (err) {
       if (process.env.NODE_ENV === "development") console.error(err);
+      await refreshBoard();
       setBoardError("Unable to move the card.");
-      refreshBoard();
     }
   };
 
@@ -287,7 +307,7 @@ export default function Home() {
     );
   }
 
-  if (isLoading || !board) {
+  if (!board) {
     const loadingFailed = Boolean(boardError);
 
     return (
@@ -332,8 +352,9 @@ export default function Home() {
         onRenameColumn={handleRenameColumn}
         onAddCard={handleAddCard}
         onDeleteCard={handleDeleteCard}
+        onEditCard={handleEditCard}
         onMoveCard={handleMoveCard}
-        sidebar={(
+        chatPanel={(
           <ChatSidebar
             messages={chatMessages}
             onSend={handleSendChat}
@@ -342,6 +363,11 @@ export default function Home() {
           />
         )}
       />
+      {isLoading ? (
+        <p className="sr-only" role="status">
+          Refreshing board
+        </p>
+      ) : null}
     </div>
   );
 }

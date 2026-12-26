@@ -32,6 +32,16 @@ describe("Home page", () => {
         expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument();
     });
 
+    it("rejects incorrect demo credentials", async () => {
+        render(<Home />);
+        await userEvent.type(screen.getByPlaceholderText("user"), "wrong");
+        await userEvent.type(screen.getByPlaceholderText("password"), "password");
+        await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+        expect(screen.getByText("Incorrect username or password.")).toBeInTheDocument();
+        expect(screen.getByText("Welcome back")).toBeInTheDocument();
+    });
+
     it("allows signing in with demo credentials", async () => {
         vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
             ok: true,
@@ -46,6 +56,26 @@ describe("Home page", () => {
         await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
 
         expect(await screen.findByText("Kanban Studio")).toBeInTheDocument();
+        vi.restoreAllMocks();
+    });
+
+    it("logs out and clears the authenticated board", async () => {
+        vi.spyOn(globalThis, "fetch").mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => mockBoard,
+            text: async () => "",
+        } as Response);
+
+        render(<Home />);
+        await userEvent.type(screen.getByPlaceholderText("user"), "user");
+        await userEvent.type(screen.getByPlaceholderText("password"), "password");
+        await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
+        await screen.findByText("Kanban Studio");
+        await userEvent.click(screen.getByRole("button", { name: /log out/i }));
+
+        expect(screen.getByText("Welcome back")).toBeInTheDocument();
+        expect(screen.queryByText("Kanban Studio")).not.toBeInTheDocument();
         vi.restoreAllMocks();
     });
 
@@ -66,6 +96,103 @@ describe("Home page", () => {
         ).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
         expect(screen.queryByText("Loading your board")).not.toBeInTheDocument();
+        vi.restoreAllMocks();
+    });
+
+    it("saves card edits with the backend id and reloads the board", async () => {
+        let currentBoard = mockBoardWithCard;
+        const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+            const url = String(input);
+            if (url.includes("/api/board")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => currentBoard,
+                    text: async () => "",
+                } as Response;
+            }
+            if (url.includes("/api/cards/9")) {
+                currentBoard = {
+                    ...mockBoardWithCard,
+                    cards: {
+                        "9": {
+                            id: "9",
+                            title: "Updated from API",
+                            details: "Updated details",
+                        },
+                    },
+                };
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({ status: "ok" }),
+                    text: async () => "",
+                } as Response;
+            }
+            throw new Error(`Unexpected request: ${url}`);
+        });
+
+        render(<Home />);
+        await userEvent.type(screen.getByPlaceholderText("user"), "user");
+        await userEvent.type(screen.getByPlaceholderText("password"), "password");
+        await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
+        await screen.findByText("AI created");
+        await userEvent.click(screen.getByRole("button", { name: "Edit AI created" }));
+        await userEvent.clear(screen.getByLabelText("Card title"));
+        await userEvent.type(screen.getByLabelText("Card title"), "Updated from API");
+        await userEvent.clear(screen.getByLabelText("Card details"));
+        await userEvent.type(screen.getByLabelText("Card details"), "Updated details");
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+        expect(await screen.findByText("Updated from API")).toBeInTheDocument();
+        const updateCall = fetchSpy.mock.calls.find(([url]) =>
+            String(url).includes("/api/cards/9")
+        );
+        expect(updateCall?.[1]?.method).toBe("PATCH");
+        expect(new Headers(updateCall?.[1]?.headers).get("X-User")).toBe("user");
+        expect(JSON.parse(String(updateCall?.[1]?.body))).toEqual({
+            title: "Updated from API",
+            details: "Updated details",
+        });
+        vi.restoreAllMocks();
+    });
+
+    it("restores the board and shows an error when saving a card fails", async () => {
+        vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+            const url = String(input);
+            if (url.includes("/api/board")) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => mockBoardWithCard,
+                    text: async () => "",
+                } as Response;
+            }
+            if (url.includes("/api/cards/9")) {
+                return {
+                    ok: false,
+                    status: 500,
+                    text: async () => "Server error",
+                } as Response;
+            }
+            throw new Error(`Unexpected request: ${url}`);
+        });
+
+        render(<Home />);
+        await userEvent.type(screen.getByPlaceholderText("user"), "user");
+        await userEvent.type(screen.getByPlaceholderText("password"), "password");
+        await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
+        await screen.findByText("AI created");
+        await userEvent.click(screen.getByRole("button", { name: "Edit AI created" }));
+        await userEvent.clear(screen.getByLabelText("Card title"));
+        await userEvent.type(screen.getByLabelText("Card title"), "Unsaved change");
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+        expect(
+            await screen.findByText("Unable to save card changes.")
+        ).toBeInTheDocument();
+        expect(screen.getByText("AI created")).toBeInTheDocument();
+        expect(screen.queryByText("Unsaved change")).not.toBeInTheDocument();
         vi.restoreAllMocks();
     });
 

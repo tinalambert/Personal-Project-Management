@@ -26,8 +26,9 @@ type KanbanBoardProps = {
   onRenameColumn?: (columnId: string, title: string) => void;
   onAddCard?: (columnId: string, title: string, details: string) => void;
   onDeleteCard?: (columnId: string, cardId: string) => void;
+  onEditCard?: (cardId: string, title: string, details: string) => void;
   onMoveCard?: (activeId: string, overId: string, nextColumns: Column[]) => void;
-  sidebar?: ReactNode;
+  chatPanel?: ReactNode;
 };
 
 export const KanbanBoard = ({
@@ -37,8 +38,9 @@ export const KanbanBoard = ({
   onRenameColumn,
   onAddCard,
   onDeleteCard,
+  onEditCard,
   onMoveCard,
-  sidebar,
+  chatPanel,
 }: KanbanBoardProps) => {
   const setBoard = onBoardChange;
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
@@ -179,6 +181,20 @@ export const KanbanBoard = ({
     onDeleteCard?.(columnId, cardId);
   };
 
+  const handleEditCard = (cardId: string, title: string, details: string) => {
+    if (onEditCard) {
+      onEditCard(cardId, title, details);
+      return;
+    }
+    setBoard((prev) => ({
+      ...prev,
+      cards: {
+        ...prev.cards,
+        [cardId]: { ...prev.cards[cardId], title, details },
+      },
+    }));
+  };
+
   const activeCard = activeCardId ? cardsById[activeCardId] : null;
 
   return (
@@ -224,7 +240,7 @@ export const KanbanBoard = ({
           <div className="flex flex-wrap items-center gap-4">
             {board.columns.map((column) => (
               <div
-                key={column.id}
+                key={`${column.id}-${column.title}`}
                 className="flex items-center gap-2 rounded-full border border-[var(--stroke)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--navy-dark)]"
               >
                 <span className="h-2 w-2 rounded-full bg-[var(--accent-yellow)]" />
@@ -234,41 +250,36 @@ export const KanbanBoard = ({
           </div>
         </header>
 
-        <div className={sidebar ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]" : ""}>
-          <DndContext
-            sensors={sensors}
-            measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-            collisionDetection={collisionDetection}
-            onDragStart={handleDragStart}
-            onDragOver={handleDragOver}
-            onDragEnd={handleDragEnd}
-          >
-            <section className="grid gap-6 lg:grid-cols-5">
-              {board.columns.map((column) => (
-                <KanbanColumn
-                  key={column.id}
-                  column={column}
-                  cards={column.cardIds.map((cardId) => board.cards[cardId])}
-                  onRename={handleRenameColumn}
-                  onAddCard={handleAddCard}
-                  onDeleteCard={handleDeleteCard}
-                />
-              ))}
-            </section>
-            <DragOverlay>
-              {activeCard ? (
-                <div className="w-[260px]">
-                  <KanbanCardPreview card={activeCard} />
-                </div>
-              ) : null}
-            </DragOverlay>
-          </DndContext>
-          {sidebar ? (
-            <div className="lg:sticky lg:top-10 lg:self-start">
-              {sidebar}
-            </div>
-          ) : null}
-        </div>
+        <DndContext
+          sensors={sensors}
+          measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+          collisionDetection={collisionDetection}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDragEnd={handleDragEnd}
+        >
+          <section className="grid gap-6 lg:grid-cols-5">
+            {board.columns.map((column) => (
+              <KanbanColumn
+                key={column.id}
+                column={column}
+                cards={column.cardIds.map((cardId) => board.cards[cardId])}
+                onRename={handleRenameColumn}
+                onAddCard={handleAddCard}
+                onDeleteCard={handleDeleteCard}
+                onEditCard={handleEditCard}
+              />
+            ))}
+          </section>
+          <DragOverlay>
+            {activeCard ? (
+              <div className="w-[260px]">
+                <KanbanCardPreview card={activeCard} />
+              </div>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
+        {chatPanel ? <div>{chatPanel}</div> : null}
       </main>
     </div>
   );
