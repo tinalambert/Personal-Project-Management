@@ -2,6 +2,8 @@
 
 ## Run locally
 
+Requires Docker. For the AI chat, set `OPENROUTER_API_KEY` in a `.env` file in the project root.
+
 Mac:
 
 ```bash
@@ -20,7 +22,7 @@ Windows PowerShell:
 .\scripts\start-windows.ps1
 ```
 
-Open `http://127.0.0.1:8000`.
+Open `http://127.0.0.1:8000` and sign in with `user` / `password`.
 
 Stop the container:
 

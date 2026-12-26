@@ -1,6 +1,6 @@
-# SQLite database model proposal
+# SQLite database model
 
-This proposal stores one board per user while retaining separate user records for future multi-user use.
+The schema is implemented in `backend/app/database.py`. It stores one board per user while retaining separate user records for future multi-user use.
 
 ## Tables
 
@@ -23,6 +23,6 @@ The MVP UI sends the username in `X-User`. The API can resolve that username to 
 
 ## Storage and migrations
 
-Use a SQLite file at `/data/kanban.sqlite3` in the container, backed by a named Docker volume so data survives container replacement. Local non-container development can use `backend/data/kanban.sqlite3`.
+Use a SQLite file at `/data/kanban.sqlite3` in the container, backed by a named Docker volume so data survives container replacement. Local non-container development uses `backend/data/kanban.sqlite3` unless `PM_DATABASE_PATH` is set.
 
-Track the schema version using SQLite `PRAGMA user_version`. On first startup, create the schema and set the version to `1`. Future schema changes should use forward-only migrations that run transactionally. Tests should use temporary database files.
+The schema version is tracked using SQLite `PRAGMA user_version`. The first startup creates the schema and sets the version to `1`. No migrations exist yet; future schema changes should use forward-only migrations that run transactionally. Tests use temporary database files.

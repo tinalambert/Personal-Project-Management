@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The frontend is a Next.js 16 / React 19 client for the Project Management MVP. It presents a single Kanban board, login state, card and column controls, drag-and-drop, and an AI chat sidebar.
+The frontend is a Next.js 16 / React 19 client for the Project Management MVP. It presents a single Kanban board, login state, card and column controls, drag-and-drop, and an AI chat panel below the board.
 
 ## Architecture
 
@@ -33,11 +33,13 @@ The frontend is a Next.js 16 / React 19 client for the Project Management MVP. I
   - Configures the Vitest jsdom test environment.
 - `tests/kanban.spec.ts`
   - Contains Playwright coverage for the user-facing board.
+- `tests/static-page.spec.ts`
+  - Smoke tests login and board rendering through the FastAPI-served export.
 
 ## Runtime state
 
-- Board and chat state are currently held in React state.
-- The frontend calls the backend for board loading and mutations when it is available.
+- Board and chat state are held in React state in `page.tsx`.
+- The board is loaded from and persisted to the backend, which must be running. Chat history is not persisted.
 - Login state is client-only for the MVP and does not use a persistent token.
 - Logout clears board and chat state.
 - Backend errors should be surfaced in the existing board or chat error areas.
@@ -45,7 +47,7 @@ The frontend is a Next.js 16 / React 19 client for the Project Management MVP. I
 ## Backend integration
 
 - API calls use relative `/api/*` URLs unless `NEXT_PUBLIC_API_BASE` is set.
-- Mutating API calls send `X-User` with the active username.
+- All API calls send `X-User` with the active username.
 - Backend numeric ids are prefixed for drag-and-drop:
   - Columns use `col-`.
   - Cards use `card-`.
@@ -63,7 +65,7 @@ The frontend is a Next.js 16 / React 19 client for the Project Management MVP. I
 
 - Next.js uses static export in `next.config.ts`.
 - Static export settings include `output: "export"`, trailing slashes, and unoptimized images.
-- The backend will serve the exported site at `/`; API routes remain under `/api`.
+- The backend serves the exported site at `/`; API routes remain under `/api`.
 
 ## Styling
 

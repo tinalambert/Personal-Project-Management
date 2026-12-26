@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
-`backend/AGENTS.md` and `frontend/AGENTS.md` hold per-directory file maps and conventions; read the relevant one before working there. All ten parts of `docs/PLAN.md` are complete, so the "Starting Point" section above is historical: the frontend is now fully integrated with the backend and Docker.
+`backend/AGENTS.md` and `frontend/AGENTS.md` hold per-directory file maps and conventions; read the relevant one before working there.
 
 ## Commands
 
