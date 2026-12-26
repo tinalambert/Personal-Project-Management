@@ -83,7 +83,7 @@ describe("Home page", () => {
         vi.spyOn(globalThis, "fetch").mockResolvedValue({
             ok: false,
             status: 404,
-            text: async () => "Not found",
+            json: async () => ({ detail: "Not found" }),
         } as Response);
 
         render(<Home />);
@@ -172,7 +172,7 @@ describe("Home page", () => {
                 return {
                     ok: false,
                     status: 500,
-                    text: async () => "Server error",
+                    json: async () => ({ detail: "Server error" }),
                 } as Response;
             }
             throw new Error(`Unexpected request: ${url}`);
@@ -191,6 +191,7 @@ describe("Home page", () => {
         expect(
             await screen.findByText("Unable to save card changes.")
         ).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
         expect(screen.getByText("AI created")).toBeInTheDocument();
         expect(screen.queryByText("Unsaved change")).not.toBeInTheDocument();
         vi.restoreAllMocks();
@@ -222,7 +223,7 @@ describe("Home page", () => {
             return {
                 ok: false,
                 status: 500,
-                text: async () => "Unexpected",
+                json: async () => ({ detail: "Unexpected" }),
             } as Response;
         });
 

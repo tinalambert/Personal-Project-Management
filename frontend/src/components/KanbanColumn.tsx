@@ -1,8 +1,7 @@
 import clsx from "clsx";
-import { useState } from "react";
 import { useDndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import type { Card, Column } from "@/lib/kanban";
+import { COLUMN_TITLE_MAX, type Card, type Column } from "@/lib/kanban";
 import { KanbanCard } from "@/components/KanbanCard";
 import { NewCardForm } from "@/components/NewCardForm";
 
@@ -10,9 +9,9 @@ type KanbanColumnProps = {
   column: Column;
   cards: Card[];
   onRename: (columnId: string, title: string) => void;
-  onAddCard: (columnId: string, title: string, details: string) => void;
-  onDeleteCard: (columnId: string, cardId: string) => void;
-  onEditCard: (cardId: string, title: string, details: string) => void;
+  onAddCard: (columnId: string, title: string, details: string) => Promise<boolean>;
+  onDeleteCard: (cardId: string) => void;
+  onEditCard: (cardId: string, title: string, details: string) => Promise<boolean>;
 };
 
 export const KanbanColumn = ({
@@ -23,8 +22,6 @@ export const KanbanColumn = ({
   onDeleteCard,
   onEditCard,
 }: KanbanColumnProps) => {
-  const [titleDraft, setTitleDraft] = useState(column.title);
-
   const { over } = useDndContext();
   const { setNodeRef, isOver } = useDroppable({
     id: `column-${column.id}`,
@@ -51,22 +48,22 @@ export const KanbanColumn = ({
             </span>
           </div>
           <input
-            value={titleDraft}
-            onChange={(event) => setTitleDraft(event.target.value)}
-            onBlur={() => {
-              const nextTitle = titleDraft.trim();
+            key={column.title}
+            defaultValue={column.title}
+            maxLength={COLUMN_TITLE_MAX}
+            onBlur={(event) => {
+              const nextTitle = event.currentTarget.value.trim();
               if (nextTitle && nextTitle !== column.title) {
                 onRename(column.id, nextTitle);
               } else {
-                setTitleDraft(column.title);
+                event.currentTarget.value = column.title;
               }
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.currentTarget.blur();
-              }
               if (event.key === "Escape") {
-                setTitleDraft(column.title);
+                event.currentTarget.value = column.title;
+              }
+              if (event.key === "Enter" || event.key === "Escape") {
                 event.currentTarget.blur();
               }
             }}
@@ -86,7 +83,7 @@ export const KanbanColumn = ({
               key={card.id}
               card={card}
               columnId={column.id}
-              onDelete={(cardId) => onDeleteCard(column.id, cardId)}
+              onDelete={onDeleteCard}
               onEdit={onEditCard}
             />
           ))}

@@ -4,7 +4,7 @@ The Next.js frontend for the Project Management MVP. It is exported as a static 
 
 ## Run
 
-Use the start script for your platform, as described in the root [README](../README.md). `npm run dev` alone shows the login page but cannot reach the API.
+Use the start script for your platform, as described in the root [README](../README.md). For live reload, also run `npm run dev` and open `http://localhost:3000`; it uses the API on port 8000.
 
 ## Tests
 
@@ -15,4 +15,4 @@ npm run test:unit
 npm run test:e2e
 ```
 
-The end-to-end tests run against the app on port 8000. They start the container if needed, but reuse one that is already running, so rerun the start script after code changes.
+The end-to-end tests run against the app on port 8000. Run the start script first, and again after code changes.

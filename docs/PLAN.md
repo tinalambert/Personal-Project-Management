@@ -69,7 +69,7 @@ Status: complete; Docker build and container endpoints verified. Linux/Windows s
 ### Success criteria
 
 - `docker build -t pm-app .` succeeds.
-- `docker run --name pm-app -p 8000:8000 --env-file .env -v pm-data:/data pm-app` serves the app with persistent data.
+- `docker run --name pm-app -p 127.0.0.1:8000:8000 --env-file .env -v pm-data:/data pm-app` serves the app with persistent data.
 - `/health` and `/api/example` return successful responses.
 - `/` returns a valid HTML page.
 - The container can be stopped with the platform script.
@@ -312,7 +312,7 @@ npm run test:all
 ### Backend
 
 ```bash
-PYTHONPATH=. uv run pytest backend
+uv run pytest backend
 ```
 
 ### Container
@@ -320,6 +320,6 @@ PYTHONPATH=. uv run pytest backend
 ```bash
 docker build -t pm-app .
 docker rm -f pm-app 2>/dev/null || true
-docker run -d --name pm-app --env-file .env -p 8000:8000 -v pm-data:/data pm-app
+docker run -d --name pm-app --env-file .env -p 127.0.0.1:8000:8000 -v pm-data:/data pm-app
 curl -sf http://127.0.0.1:8000/health
 ```

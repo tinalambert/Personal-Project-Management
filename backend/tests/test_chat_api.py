@@ -172,7 +172,8 @@ def test_invalid_or_unknown_ai_action_does_not_partially_update_board(
         json={"message": "Create then delete"},
     )
 
-    assert response.status_code == 404
+    assert response.status_code == 502
+    assert "does not exist" in response.json()["detail"]
     board = client.get("/api/board", headers={"X-User": "user"}).json()
     assert len(board["cards"]) == 8
     assert all(card["title"] != "Must roll back" for card in board["cards"].values())

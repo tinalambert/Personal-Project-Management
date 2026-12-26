@@ -1,6 +1,7 @@
 import os
 import sqlite3
 from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -99,6 +100,14 @@ def get_db() -> Generator[sqlite3.Connection, None, None]:
         yield connection
     finally:
         connection.close()
+
+
+@contextmanager
+def write_transaction(connection: sqlite3.Connection) -> Generator[None, None, None]:
+    # Take the write lock before reading, so changes never use a stale card order.
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        yield
 
 
 def init_db() -> None:

@@ -25,11 +25,6 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/api/example")
-def example() -> dict[str, str]:
-    return {"message": "Project Management API"}
-
-
 app.include_router(board_router)
 app.include_router(chat_router)
 

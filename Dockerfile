@@ -22,4 +22,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 ENV PM_DATABASE_PATH="/data/kanban.sqlite3"
 EXPOSE 8000
 
+RUN useradd --system --create-home app && mkdir /data && chown app:app /data
+USER app
+
 CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]

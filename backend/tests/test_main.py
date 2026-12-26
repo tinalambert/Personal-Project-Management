@@ -5,13 +5,6 @@ def test_health(client):
     assert response.json() == {"status": "ok"}
 
 
-def test_example(client):
-    response = client.get("/api/example")
-
-    assert response.status_code == 200
-    assert response.json() == {"message": "Project Management API"}
-
-
 def test_root_serves_html(client):
     response = client.get("/")
 

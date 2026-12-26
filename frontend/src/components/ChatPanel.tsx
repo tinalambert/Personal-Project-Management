@@ -1,33 +1,43 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatMessage } from "@/lib/api";
+import { CHAT_MESSAGE_MAX } from "@/lib/kanban";
 
-const initialFormState = { message: "" };
-
-type ChatSidebarProps = {
+type ChatPanelProps = {
   messages: ChatMessage[];
-  onSend: (message: string) => void;
+  onSend: (message: string) => Promise<boolean>;
   isSending?: boolean;
   error?: string | null;
 };
 
-export const ChatSidebar = ({
+export const ChatPanel = ({
   messages,
   onSend,
   isSending = false,
   error,
-}: ChatSidebarProps) => {
-  const [formState, setFormState] = useState(initialFormState);
+}: ChatPanelProps) => {
+  const [draft, setDraft] = useState("");
+  const historyRef = useRef<HTMLDivElement>(null);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    const history = historyRef.current;
+    if (history) {
+      history.scrollTop = history.scrollHeight;
+    }
+  }, [messages]);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmed = formState.message.trim();
+    const trimmed = draft.trim();
     if (!trimmed || isSending) {
       return;
     }
-    onSend(trimmed);
-    setFormState(initialFormState);
+    setDraft("");
+    const sent = await onSend(trimmed);
+    if (!sent) {
+      setDraft((current) => current || trimmed);
+    }
   };
 
   return (
@@ -46,7 +56,10 @@ export const ChatSidebar = ({
         </div>
       </div>
 
-      <div className="mt-5 flex min-h-32 max-h-80 flex-col gap-3 overflow-y-auto rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] p-4">
+      <div
+        ref={historyRef}
+        className="mt-5 flex min-h-32 max-h-80 flex-col gap-3 overflow-y-auto rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] p-4"
+      >
         {messages.length === 0 ? (
           <p className="text-sm leading-6 text-[var(--gray-text)]">
             Ask the assistant to create, move, or update cards.
@@ -61,10 +74,14 @@ export const ChatSidebar = ({
                   : "self-start rounded-2xl border border-[var(--stroke)] bg-white px-4 py-3 text-sm text-[var(--navy-dark)]"
               }
             >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-white/70">
+              <p
+                className={`text-[10px] font-semibold uppercase tracking-[0.25em] ${
+                  message.role === "user" ? "text-white/70" : "text-[var(--gray-text)]"
+                }`}
+              >
                 {message.role === "user" ? "You" : "Assistant"}
               </p>
-              <p className={message.role === "user" ? "mt-2 text-white" : "mt-2 text-[var(--navy-dark)]"}>
+              <p className={message.role === "user" ? "mt-2 whitespace-pre-wrap break-words text-white" : "mt-2 whitespace-pre-wrap break-words text-[var(--navy-dark)]"}>
                 {message.content}
               </p>
             </div>
@@ -80,10 +97,9 @@ export const ChatSidebar = ({
 
       <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
         <textarea
-          value={formState.message}
-          onChange={(event) =>
-            setFormState((prev) => ({ ...prev, message: event.target.value }))
-          }
+          value={draft}
+          maxLength={CHAT_MESSAGE_MAX}
+          onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();

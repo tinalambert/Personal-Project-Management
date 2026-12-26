@@ -136,7 +136,13 @@ async def chat(
             detail="Assistant returned an invalid structured response.",
         ) from error
 
-    apply_chat_actions(connection, board_id, output.actions)
+    try:
+        apply_chat_actions(connection, board_id, output.actions)
+    except HTTPException as error:
+        raise HTTPException(
+            status_code=502,
+            detail="The assistant referred to a card or column that does not exist.",
+        ) from error
     return ChatResponse(
         response=output.reply,
         actions=[action.model_dump() for action in output.actions],

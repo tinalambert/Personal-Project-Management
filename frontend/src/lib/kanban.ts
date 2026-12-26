@@ -1,3 +1,9 @@
+// Limits enforced by backend/app/models.py.
+export const CARD_TITLE_MAX = 500;
+export const CARD_DETAILS_MAX = 5000;
+export const COLUMN_TITLE_MAX = 200;
+export const CHAT_MESSAGE_MAX = 5000;
+
 export type Card = {
   id: string;
   title: string;
@@ -169,12 +175,6 @@ export const moveCard = (
     }
     return column;
   });
-};
-
-export const createId = (prefix: string) => {
-  const randomPart = Math.random().toString(36).slice(2, 8);
-  const timePart = Date.now().toString(36);
-  return `${prefix}-${randomPart}${timePart}`;
 };
 
 export const findCardLocation = (columns: Column[], cardId: string) => {

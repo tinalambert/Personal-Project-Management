@@ -1,19 +1,19 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import { ChatSidebar } from "@/components/ChatSidebar";
+import { ChatPanel } from "@/components/ChatPanel";
 
 const baseMessages = [
   { role: "assistant", content: "Hello there." },
   { role: "user", content: "Create a card." },
 ] as const;
 
-describe("ChatSidebar", () => {
+describe("ChatPanel", () => {
   it("renders existing messages", () => {
     render(
-      <ChatSidebar
+      <ChatPanel
         messages={[...baseMessages]}
-        onSend={() => undefined}
+        onSend={async () => true}
         isSending={false}
       />
     );
@@ -23,22 +23,23 @@ describe("ChatSidebar", () => {
   });
 
   it("submits a new message", async () => {
-    const handleSend = vi.fn();
+    const handleSend = vi.fn().mockResolvedValue(true);
     render(
-      <ChatSidebar messages={[]} onSend={handleSend} isSending={false} />
+      <ChatPanel messages={[]} onSend={handleSend} isSending={false} />
     );
 
     await userEvent.type(screen.getByLabelText("Chat message"), "Add a card");
     await userEvent.click(screen.getByRole("button", { name: /send/i }));
 
     expect(handleSend).toHaveBeenCalledWith("Add a card");
+    expect(screen.getByLabelText("Chat message")).toHaveValue("");
   });
 
   it("shows errors and disables submission while sending", () => {
     render(
-      <ChatSidebar
+      <ChatPanel
         messages={[]}
-        onSend={() => undefined}
+        onSend={async () => true}
         isSending
         error="Unable to reach the assistant right now."
       />

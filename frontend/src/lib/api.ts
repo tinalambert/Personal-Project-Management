@@ -9,6 +9,7 @@ type BoardResponse = {
 
 type ApiOptions = {
     username?: string;
+    timeout?: number;
 };
 
 export type ChatMessage = {
@@ -29,7 +30,12 @@ type ChatResponse = {
 };
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE ?? "";
-const DEFAULT_TIMEOUT = 30000;
+const DEFAULT_TIMEOUT = 30_000;
+// Longer than OPENROUTER_TIMEOUT in backend/app/ai.py, so the server gives up first.
+const CHAT_TIMEOUT = 60_000;
+
+// An error response from the backend, with a message suitable for display.
+export class ApiError extends Error {}
 
 const apiFetch = async <T>(
     path: string,
@@ -37,7 +43,7 @@ const apiFetch = async <T>(
     apiOptions: ApiOptions = {}
 ): Promise<T> => {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT);
+    const timeoutId = setTimeout(() => controller.abort(), apiOptions.timeout ?? DEFAULT_TIMEOUT);
 
     try {
         const headers = new Headers(options.headers);
@@ -53,8 +59,10 @@ const apiFetch = async <T>(
         });
 
         if (!response.ok) {
-            const message = await response.text();
-            throw new Error(message || "Request failed");
+            const body = await response.json().catch(() => null);
+            throw new ApiError(
+                typeof body?.detail === "string" ? body.detail : "The request failed."
+            );
         }
 
         if (response.status === 204) {
@@ -127,4 +135,4 @@ export const sendChat = (
     apiFetch<ChatResponse>("/api/chat", {
         method: "POST",
         body: JSON.stringify(payload),
-    }, { username });
+    }, { username, timeout: CHAT_TIMEOUT });

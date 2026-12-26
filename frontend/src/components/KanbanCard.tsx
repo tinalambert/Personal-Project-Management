@@ -1,14 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import type { Card } from "@/lib/kanban";
+import { CARD_DETAILS_MAX, CARD_TITLE_MAX, type Card } from "@/lib/kanban";
 
 type KanbanCardProps = {
   card: Card;
   columnId: string;
   onDelete: (cardId: string) => void;
-  onEdit: (cardId: string, title: string, details: string) => void;
+  onEdit: (cardId: string, title: string, details: string) => Promise<boolean>;
 };
 
 export const KanbanCard = ({
@@ -20,36 +20,52 @@ export const KanbanCard = ({
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(card.title);
   const [details, setDetails] = useState(card.details);
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({
-      id: `card-${card.id}`,
-      data: { cardId: card.id, columnId },
-    });
+  const [isSaving, setIsSaving] = useState(false);
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: `card-${card.id}`,
+    data: { cardId: card.id, columnId },
+  });
+
+  // As the activator, only the card itself starts a keyboard drag, not its
+  // buttons or inputs.
+  const setRefs = useCallback(
+    (node: HTMLElement | null) => {
+      setNodeRef(node);
+      setActivatorNodeRef(node);
+    },
+    [setNodeRef, setActivatorNodeRef]
+  );
 
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextTitle = title.trim();
     if (!nextTitle) {
       return;
     }
-    onEdit(card.id, nextTitle, details.trim());
-    setIsEditing(false);
-  };
-
-  const handleCancel = () => {
-    setTitle(card.title);
-    setDetails(card.details);
-    setIsEditing(false);
+    setIsSaving(true);
+    const saved = await onEdit(card.id, nextTitle, details.trim());
+    setIsSaving(false);
+    if (saved) {
+      setIsEditing(false);
+    }
   };
 
   return (
     <article
-      ref={setNodeRef}
+      ref={setRefs}
       style={style}
       className={clsx(
         "rounded-2xl border border-transparent bg-white px-4 py-4 shadow-[0_12px_24px_rgba(3,33,71,0.08)]",
@@ -70,6 +86,7 @@ export const KanbanCard = ({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             aria-label="Card title"
+            maxLength={CARD_TITLE_MAX}
             className="w-full rounded-xl border border-[var(--stroke)] px-3 py-2 text-sm text-[var(--navy-dark)]"
             required
           />
@@ -77,19 +94,21 @@ export const KanbanCard = ({
             value={details}
             onChange={(event) => setDetails(event.target.value)}
             aria-label="Card details"
+            maxLength={CARD_DETAILS_MAX}
             rows={3}
             className="w-full resize-none rounded-xl border border-[var(--stroke)] px-3 py-2 text-sm text-[var(--gray-text)]"
           />
           <div className="flex gap-2">
             <button
               type="submit"
-              className="rounded-full bg-[var(--secondary-purple)] px-3 py-2 text-xs font-semibold text-white"
+              disabled={isSaving}
+              className="rounded-full bg-[var(--secondary-purple)] px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               Save
             </button>
             <button
               type="button"
-              onClick={handleCancel}
+              onClick={() => setIsEditing(false)}
               className="rounded-full border border-[var(--stroke)] px-3 py-2 text-xs font-semibold text-[var(--gray-text)]"
             >
               Cancel
@@ -102,8 +121,8 @@ export const KanbanCard = ({
             <h4 className="font-display text-base font-semibold text-[var(--navy-dark)]">
               {card.title}
             </h4>
-            <p className="mt-2 text-sm leading-6 text-[var(--gray-text)]">
-              {card.details}
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--gray-text)]">
+              {card.details || "No details yet."}
             </p>
           </div>
           <div className="flex gap-1">

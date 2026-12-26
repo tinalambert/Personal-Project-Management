@@ -18,14 +18,11 @@ def test_container_endpoints():
 
     with httpx.Client(base_url=BASE_URL, timeout=10) as client:
         health = client.get("/health")
-        example = client.get("/api/example")
         root = client.get("/")
         board = client.get("/api/board", headers={"X-User": "user"})
 
     assert health.status_code == 200
     assert health.json() == {"status": "ok"}
-    assert example.status_code == 200
-    assert example.json() == {"message": "Project Management API"}
     assert root.status_code == 200
     assert "text/html" in root.headers["content-type"]
     assert "Welcome back" in root.text

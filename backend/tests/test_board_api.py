@@ -37,6 +37,36 @@ def test_board_reads_work_concurrently(client: TestClient):
     assert all(response.status_code == 200 for response in responses)
 
 
+def test_concurrent_card_changes_keep_positions_contiguous(client: TestClient):
+    def change_card(index: int) -> int:
+        if index % 3 == 0:
+            return client.post(
+                "/api/cards",
+                headers=HEADERS,
+                json={"column_id": 1, "title": f"Card {index}", "position": 0},
+            ).status_code
+        return client.patch(
+            f"/api/cards/{1 + index % 8}",
+            headers=HEADERS,
+            json={"column_id": 1 + index % 5, "position": 0},
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        statuses = set(executor.map(change_card, range(120)))
+
+    assert statuses == {200, 201}
+    connection = connect_db()
+    rows = connection.execute(
+        "SELECT column_id, position FROM cards ORDER BY column_id, position"
+    ).fetchall()
+    connection.close()
+    positions: dict[int, list[int]] = {}
+    for row in rows:
+        positions.setdefault(row["column_id"], []).append(row["position"])
+    assert len(rows) == 48
+    assert all(found == list(range(len(found))) for found in positions.values())
+
+
 def test_unknown_user_cannot_read_or_modify_board(client: TestClient):
     response = client.get("/api/board", headers={"X-User": "unknown"})
     assert response.status_code == 404
@@ -52,6 +82,7 @@ def test_unknown_user_cannot_read_or_modify_board(client: TestClient):
 
     board = client.get("/api/board", headers=HEADERS).json()
     assert board["columns"][0]["title"] == "Backlog"
+
 
 def test_card_create_update_move_and_delete(client: TestClient):
     board = client.get("/api/board", headers=HEADERS).json()

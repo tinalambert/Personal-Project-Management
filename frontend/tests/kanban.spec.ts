@@ -154,6 +154,115 @@ test("moves a card between columns", async ({ page }) => {
   }
 });
 
+test.describe("card positions", () => {
+  // Three temporary cards at the top of the first column, plus one in the second.
+  let first: string, second: string, third: string, other: string;
+
+  const createCard = async (page: Page, columnId: string, position: number) => {
+    const response = await page.request.post("/api/cards", {
+      headers: userHeaders,
+      data: { column_id: Number(columnId), title: `Drag ${position}`, position },
+    });
+    return (await response.json()).id as string;
+  };
+
+  const columnCards = async (page: Page, index: number) =>
+    (await getBoard(page)).columns[index].cardIds;
+
+  const center = async (page: Page, cardId: string) => {
+    const box = await page.getByTestId(`card-card-${cardId}`).boundingBox();
+    return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
+  };
+
+  const drag = async (
+    page: Page,
+    from: { x: number; y: number },
+    to: { x: number; y: number }
+  ) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 10, from.y, { steps: 3 });
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    // Let the drop target settle, and any save finish, before continuing.
+    await page.waitForTimeout(200);
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+  };
+
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 1400 });
+    const { columns } = await getBoard(page);
+    first = await createCard(page, columns[0].id, 0);
+    second = await createCard(page, columns[0].id, 1);
+    third = await createCard(page, columns[0].id, 2);
+    other = await createCard(page, columns[1].id, 0);
+    await login(page);
+    await page.getByTestId(`card-card-${first}`).waitFor();
+  });
+
+  test.afterEach(async ({ page }) => {
+    for (const id of [first, second, third, other]) {
+      await page.request.delete(`/api/cards/${id}`, { headers: userHeaders });
+    }
+  });
+
+  test("stay the same when a card is released where it started", async ({ page }) => {
+    const before = await getBoard(page);
+    const start = await center(page, first);
+    await drag(page, start, { x: start.x + 12, y: start.y + 5 });
+    expect(await getBoard(page)).toEqual(before);
+  });
+
+  test("stay the same when a card is dropped outside the board", async ({ page }) => {
+    const before = await getBoard(page);
+    await drag(page, await center(page, other), { x: 5, y: 5 });
+    expect(await getBoard(page)).toEqual(before);
+  });
+
+  test("follow a drag within a column", async ({ page }) => {
+    await drag(page, await center(page, first), await center(page, third));
+    expect((await columnCards(page, 0)).slice(0, 3)).toEqual([second, third, first]);
+  });
+
+  test("insert before the card dropped on in another column", async ({ page }) => {
+    await drag(page, await center(page, other), await center(page, second));
+    expect((await columnCards(page, 0)).slice(0, 4)).toEqual([
+      first,
+      other,
+      second,
+      third,
+    ]);
+  });
+
+  test("append when dropped below the last card", async ({ page }) => {
+    const column = page.locator('[data-testid^="column-"]').nth(1);
+    const lastCard = column.locator("article").last();
+    const box = (await lastCard.boundingBox())!;
+    await drag(page, await center(page, first), {
+      x: box.x + box.width / 2,
+      y: box.y + box.height + 20,
+    });
+    expect((await columnCards(page, 1)).at(-1)).toBe(first);
+  });
+
+  test("can be changed with the keyboard", async ({ page }) => {
+    await page.getByTestId(`card-card-${first}`).focus();
+    for (const key of ["Space", "ArrowDown", "Space"]) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(400);
+    }
+    expect((await columnCards(page, 0)).slice(0, 3)).toEqual([second, first, third]);
+  });
+
+  test("ignore the keyboard while a card is being edited", async ({ page }) => {
+    const card = page.getByTestId(`card-card-${first}`);
+    await card.getByRole("button", { name: /^edit/i }).press("Enter");
+    await card.getByLabel("Card title").fill("");
+    await card.getByLabel("Card title").pressSequentially("Two words");
+    await expect(card.getByLabel("Card title")).toHaveValue("Two words");
+  });
+});
+
 test("edits a card and renames a column persistently", async ({ page }) => {
   await login(page);
   const board = await getBoard(page);

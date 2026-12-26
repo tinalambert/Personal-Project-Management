@@ -1,3 +1,4 @@
+import asyncio
 import os
 
 import httpx
@@ -6,6 +7,8 @@ from fastapi import HTTPException
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_MODEL = "openai/gpt-oss-120b"
+# Limit for the whole call. Keep it below CHAT_TIMEOUT in frontend/src/lib/api.ts.
+OPENROUTER_TIMEOUT = 45
 
 
 async def request_openrouter(
@@ -20,7 +23,10 @@ async def request_openrouter(
         )
 
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
+        async with (
+            asyncio.timeout(OPENROUTER_TIMEOUT),
+            httpx.AsyncClient(timeout=OPENROUTER_TIMEOUT) as client,
+        ):
             request_payload = {"model": OPENROUTER_MODEL, "messages": messages}
             if response_format is not None:
                 request_payload["response_format"] = response_format
@@ -30,6 +36,11 @@ async def request_openrouter(
                 json=request_payload,
             )
             response.raise_for_status()
+    except (TimeoutError, httpx.TimeoutException) as error:
+        raise HTTPException(
+            status_code=504,
+            detail="OpenRouter took too long to respond.",
+        ) from error
     except httpx.HTTPStatusError as error:
         raise HTTPException(
             status_code=502,

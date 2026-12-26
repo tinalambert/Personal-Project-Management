@@ -1,6 +1,16 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+CardTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+]
+ColumnTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
+ChatMessage = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)
+]
 
 
 class ChatHistoryMessage(BaseModel):
@@ -13,17 +23,9 @@ class ChatHistoryMessage(BaseModel):
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    message: str = Field(min_length=1, max_length=5000)
+    message: ChatMessage
     history: list[ChatHistoryMessage] = Field(default_factory=list)
     apply_updates: bool = True
-
-    @field_validator("message")
-    @classmethod
-    def strip_message(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Message cannot be blank.")
-        return value
 
 
 class ChatResponse(BaseModel):
@@ -38,17 +40,9 @@ class CreateCardAction(BaseModel):
 
     type: Literal["create_card"]
     column_id: int = Field(gt=0)
-    title: str = Field(min_length=1, max_length=500)
+    title: CardTitle
     details: str = Field(default="", max_length=5000)
     position: int | None = Field(default=None, ge=0)
-
-    @field_validator("title")
-    @classmethod
-    def strip_title(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Title cannot be blank.")
-        return value
 
 
 class UpdateCardAction(BaseModel):
@@ -56,18 +50,8 @@ class UpdateCardAction(BaseModel):
 
     type: Literal["update_card"]
     card_id: int = Field(gt=0)
-    title: str | None = Field(default=None, min_length=1, max_length=500)
+    title: CardTitle | None = None
     details: str | None = Field(default=None, max_length=5000)
-
-    @field_validator("title")
-    @classmethod
-    def strip_title(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        value = value.strip()
-        if not value:
-            raise ValueError("Title cannot be blank.")
-        return value
 
     @model_validator(mode="after")
     def require_changes(self):
@@ -108,51 +92,25 @@ class StructuredChatOutput(BaseModel):
 class ColumnUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    title: str = Field(min_length=1, max_length=200)
-
-    @field_validator("title")
-    @classmethod
-    def strip_title(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Title cannot be blank.")
-        return value
+    title: ColumnTitle
 
 
 class CardCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     column_id: int = Field(gt=0)
-    title: str = Field(min_length=1, max_length=500)
+    title: CardTitle
     details: str = Field(default="", max_length=5000)
     position: int | None = Field(default=None, ge=0)
-
-    @field_validator("title")
-    @classmethod
-    def strip_title(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Title cannot be blank.")
-        return value
 
 
 class CardUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    title: str | None = Field(default=None, min_length=1, max_length=500)
+    title: CardTitle | None = None
     details: str | None = Field(default=None, max_length=5000)
     column_id: int | None = Field(default=None, gt=0)
     position: int | None = Field(default=None, ge=0)
-
-    @field_validator("title")
-    @classmethod
-    def strip_title(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        value = value.strip()
-        if not value:
-            raise ValueError("Title cannot be blank.")
-        return value
 
     @model_validator(mode="after")
     def require_changes(self):
