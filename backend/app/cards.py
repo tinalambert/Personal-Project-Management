@@ -2,134 +2,115 @@ import sqlite3
 
 from fastapi import HTTPException
 
+from backend.app.access import BoardAccess, log_activity, require_on_board
+from backend.app.ordering import close_gaps, next_position, place
 
-def require_column(
-    connection: sqlite3.Connection, board_id: int, column_id: int
-) -> None:
-    row = connection.execute(
-        'SELECT id FROM "columns" WHERE id = ? AND board_id = ?',
-        (column_id, board_id),
-    ).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Column not found.")
+# Card changes shared by the API and the AI. Call these functions inside
+# write_transaction. `fields` holds validated columns of the cards table, plus
+# label_ids.
+CARD_COLUMNS = ("title", "details", "priority", "due_date", "assignee_id")
 
 
-def require_card(
-    connection: sqlite3.Connection, board_id: int, card_id: int
+def _get_card(
+    connection: sqlite3.Connection, access: BoardAccess, card_id: int
 ) -> sqlite3.Row:
+    require_on_board(connection, access, "Card", card_id)
+    return connection.execute(
+        "SELECT title, column_id FROM cards WHERE id = ?", (card_id,)
+    ).fetchone()
+
+
+def _require_member(
+    connection: sqlite3.Connection, access: BoardAccess, user_id: int
+) -> None:
     row = connection.execute(
         """
-        SELECT cards.id, cards.column_id
-        FROM cards
-        JOIN "columns" ON "columns".id = cards.column_id
-        WHERE cards.id = ? AND "columns".board_id = ?
+        SELECT 1 FROM boards WHERE id = :board AND owner_id = :user
+        UNION ALL
+        SELECT 1 FROM board_members WHERE board_id = :board AND user_id = :user
         """,
-        (card_id, board_id),
+        {"board": access.board_id, "user": user_id},
     ).fetchone()
     if row is None:
-        raise HTTPException(status_code=404, detail="Card not found.")
-    return row
+        raise HTTPException(status_code=404, detail="Board member not found.")
 
 
-def _ordered_ids(connection: sqlite3.Connection, column_id: int) -> list[int]:
-    rows = connection.execute(
-        "SELECT id FROM cards WHERE column_id = ? ORDER BY position",
-        (column_id,),
-    ).fetchall()
-    return [int(row["id"]) for row in rows]
-
-
-def _next_position(connection: sqlite3.Connection, column_id: int) -> int:
-    return connection.execute(
-        "SELECT COALESCE(MAX(position), -1) + 1 FROM cards WHERE column_id = ?",
-        (column_id,),
-    ).fetchone()[0]
-
-
-def _set_order(
-    connection: sqlite3.Connection, column_id: int, card_ids: list[int]
+def _set_fields(
+    connection: sqlite3.Connection, access: BoardAccess, card_id: int, fields: dict
 ) -> None:
-    # Shift every card clear of the final range first, so that no update breaks
-    # the UNIQUE (column_id, position) constraint.
-    offset = _next_position(connection, column_id) + len(card_ids)
-    connection.execute(
-        "UPDATE cards SET position = position + ? WHERE column_id = ?",
-        (offset, column_id),
-    )
-    connection.executemany(
-        "UPDATE cards SET position = ? WHERE id = ?",
-        list(enumerate(card_ids)),
-    )
-
-
-def _place(
-    connection: sqlite3.Connection, column_id: int, card_id: int, position: int | None
-) -> None:
-    card_ids = _ordered_ids(connection, column_id)
-    card_ids.remove(card_id)
-    card_ids.insert(len(card_ids) if position is None else position, card_id)
-    _set_order(connection, column_id, card_ids)
-
-
-# The functions below change card order. Call them inside write_transaction.
+    if fields.get("assignee_id") is not None:
+        _require_member(connection, access, fields["assignee_id"])
+    for column in CARD_COLUMNS:
+        if column in fields:
+            connection.execute(
+                f"UPDATE cards SET {column} = ? WHERE id = ?", (fields[column], card_id)
+            )
+    if "label_ids" in fields:
+        connection.execute("DELETE FROM card_labels WHERE card_id = ?", (card_id,))
+        for label_id in set(fields["label_ids"]):
+            require_on_board(connection, access, "Label", label_id)
+            connection.execute(
+                "INSERT INTO card_labels (card_id, label_id) VALUES (?, ?)",
+                (card_id, label_id),
+            )
 
 
 def create_card(
     connection: sqlite3.Connection,
-    board_id: int,
+    access: BoardAccess,
     column_id: int,
-    title: str,
-    details: str,
     position: int | None,
+    fields: dict,
 ) -> int:
-    require_column(connection, board_id, column_id)
-    cursor = connection.execute(
-        "INSERT INTO cards (column_id, title, details, position) VALUES (?, ?, ?, ?)",
-        (column_id, title, details, _next_position(connection, column_id)),
-    )
-    card_id = int(cursor.lastrowid)
-    _place(connection, column_id, card_id, position)
+    require_on_board(connection, access, "Column", column_id)
+    card_id = connection.execute(
+        "INSERT INTO cards (column_id, title, position) VALUES (?, ?, ?)",
+        (column_id, fields["title"], next_position(connection, "cards", column_id)),
+    ).lastrowid
+    _set_fields(connection, access, card_id, fields)
+    place(connection, "cards", column_id, card_id, position)
+    log_activity(connection, access, f'added card "{fields["title"]}"')
     return card_id
 
 
 def update_card(
-    connection: sqlite3.Connection,
-    board_id: int,
-    card_id: int,
-    title: str | None,
-    details: str | None,
+    connection: sqlite3.Connection, access: BoardAccess, card_id: int, fields: dict
 ) -> None:
-    require_card(connection, board_id, card_id)
-    connection.execute(
-        """
-        UPDATE cards
-        SET title = COALESCE(?, title), details = COALESCE(?, details)
-        WHERE id = ?
-        """,
-        (title, details, card_id),
-    )
+    title = _get_card(connection, access, card_id)["title"]
+    _set_fields(connection, access, card_id, fields)
+    log_activity(connection, access, f'updated card "{fields.get("title", title)}"')
 
 
 def move_card(
     connection: sqlite3.Connection,
-    board_id: int,
+    access: BoardAccess,
     card_id: int,
     column_id: int | None,
     position: int | None,
 ) -> None:
-    source_id = int(require_card(connection, board_id, card_id)["column_id"])
+    card = _get_card(connection, access, card_id)
+    source_id = card["column_id"]
     target_id = source_id if column_id is None else column_id
-    require_column(connection, board_id, target_id)
+    require_on_board(connection, access, "Column", target_id)
     if target_id != source_id:
         connection.execute(
             "UPDATE cards SET column_id = ?, position = ? WHERE id = ?",
-            (target_id, _next_position(connection, target_id), card_id),
+            (target_id, next_position(connection, "cards", target_id), card_id),
         )
-        _set_order(connection, source_id, _ordered_ids(connection, source_id))
-    _place(connection, target_id, card_id, position)
+        close_gaps(connection, "cards", source_id)
+        column = connection.execute(
+            'SELECT title FROM "columns" WHERE id = ?', (target_id,)
+        ).fetchone()
+        log_activity(
+            connection, access, f'moved card "{card["title"]}" to {column["title"]}'
+        )
+    place(connection, "cards", target_id, card_id, position)
 
 
-def delete_card(connection: sqlite3.Connection, board_id: int, card_id: int) -> None:
-    column_id = int(require_card(connection, board_id, card_id)["column_id"])
+def delete_card(
+    connection: sqlite3.Connection, access: BoardAccess, card_id: int
+) -> None:
+    card = _get_card(connection, access, card_id)
     connection.execute("DELETE FROM cards WHERE id = ?", (card_id,))
-    _set_order(connection, column_id, _ordered_ids(connection, column_id))
+    close_gaps(connection, "cards", card["column_id"])
+    log_activity(connection, access, f'deleted card "{card["title"]}"')

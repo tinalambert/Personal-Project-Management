@@ -30,6 +30,8 @@ async def request_openrouter(
             request_payload = {"model": OPENROUTER_MODEL, "messages": messages}
             if response_format is not None:
                 request_payload["response_format"] = response_format
+                # Skip providers that would ignore the schema.
+                request_payload["provider"] = {"require_parameters": True}
             response = await client.post(
                 OPENROUTER_URL,
                 headers={"Authorization": f"Bearer {api_key}"},

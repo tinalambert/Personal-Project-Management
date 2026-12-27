@@ -1,21 +1,18 @@
-# The Project Management MVP web app
+# The Project Management web app
 
 ## Business Requirements
 
 This project is building a Project Management App. Key features:
-- A user can sign in
-- When signed in, the user sees a Kanban board representing their project
-- The Kanban board has fixed columns that can be renamed
-- The cards on the Kanban board can be moved with drag and drop, and edited
+- A user can register, sign in, and manage their account; administrators manage all users
+- A user can have many Kanban boards, and share each one with others as editors or viewers
+- Columns can be added, renamed, reordered and deleted
+- Cards can be moved with drag and drop, and have details, a priority, a due date, an assignee, labels, a checklist and comments
+- Boards can be searched and filtered, and record their activity; "My tasks" lists a user's cards from every board
 - There is an AI chat panel below the board; the AI is able to create / edit / move / delete one or more cards
 
 ## Limitations
 
-For the MVP, there will only be a user sign in (hardcoded to 'user' and 'password') but the database will support multiple users for future.
-
-For the MVP, there will only be 1 Kanban board per signed in user.
-
-For the MVP, this will run locally (in a docker container)
+This runs locally (in a docker container), and is not hardened for hosting on the internet
 
 ## Technical Decisions
 
@@ -30,7 +27,7 @@ For the MVP, this will run locally (in a docker container)
 
 ## Current Status
 
-The MVP is complete: all ten parts of docs/PLAN.md are done. The frontend is integrated with the FastAPI backend, SQLite database and AI chat, and everything runs in one Docker container.
+The MVP (parts 1 to 10 of docs/PLAN.md) and the expansion to a multi-user, multi-board app (part 11) are complete.
 
 ## Color Scheme
 

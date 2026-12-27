@@ -1,102 +1,64 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
+import { AccountView } from "@/components/AccountView";
+import { AppShell } from "@/components/AppShell";
+import { AuthForm } from "@/components/AuthForm";
+import { BoardList } from "@/components/BoardList";
+import { TasksView } from "@/components/TasksView";
+import { UsersView } from "@/components/UsersView";
 import { Workspace } from "@/components/Workspace";
-
-const CREDENTIALS = { username: "user", password: "password" };
+import { fetchMe, logout, SIGNED_OUT_EVENT, type User } from "@/lib/api";
+import { navigate, useRoute } from "@/lib/route";
 
 export default function Home() {
-  const [username, setUsername] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Undefined until the server says whether there is a session.
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const route = useRoute();
 
-  const handleLogin = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const username = String(formData.get("username")).trim();
-    const password = String(formData.get("password")).trim();
+  useEffect(() => {
+    const handleSignedOut = () => setUser(null);
+    window.addEventListener(SIGNED_OUT_EVENT, handleSignedOut);
+    fetchMe().then(setUser, handleSignedOut);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, handleSignedOut);
+  }, []);
 
-    if (username === CREDENTIALS.username && password === CREDENTIALS.password) {
-      setUsername(username);
-      setError(null);
-      return;
-    }
-
-    setError("Incorrect username or password.");
+  const handleLogout = async () => {
+    // Without a connection the session survives, so stay signed in on screen too.
+    await logout();
+    navigate("");
+    setUser(null);
   };
 
-  if (username) {
-    return <Workspace username={username} onLogout={() => setUsername(null)} />;
+  if (user === undefined) {
+    return (
+      <p role="status" className="p-10 text-center text-sm text-[var(--gray-text)]">
+        Loading Kanban Studio
+      </p>
+    );
+  }
+  if (user === null) {
+    return <AuthForm onSignedIn={setUser} />;
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
-      <div className="pointer-events-none absolute left-0 top-0 h-[420px] w-[420px] -translate-x-1/3 -translate-y-1/3 rounded-full bg-[radial-gradient(circle,_rgba(32,157,215,0.25)_0%,_rgba(32,157,215,0.05)_55%,_transparent_70%)]" />
-      <div className="pointer-events-none absolute bottom-0 right-0 h-[520px] w-[520px] translate-x-1/4 translate-y-1/4 rounded-full bg-[radial-gradient(circle,_rgba(117,57,145,0.18)_0%,_rgba(117,57,145,0.05)_55%,_transparent_75%)]" />
-
-      <main className="relative mx-auto flex min-h-screen max-w-xl items-center px-6 py-16">
-        <section className="w-full rounded-[32px] border border-[var(--stroke)] bg-white/90 p-8 shadow-[var(--shadow)] backdrop-blur">
-          <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[var(--gray-text)]">
-            Project Management MVP
-          </p>
-          <h1 className="mt-3 font-display text-3xl font-semibold text-[var(--navy-dark)]">
-            Welcome back
-          </h1>
-          <p className="mt-3 text-sm leading-6 text-[var(--gray-text)]">
-            Sign in to continue to your Kanban board. Use the demo credentials to
-            explore the MVP.
-          </p>
-
-          <form onSubmit={handleLogin} className="mt-6 space-y-4">
-            <div>
-              <label
-                htmlFor="username"
-                className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]"
-              >
-                Username
-              </label>
-              <input
-                id="username"
-                name="username"
-                placeholder="user"
-                aria-label="Username"
-                className="mt-2 w-full rounded-xl border border-[var(--stroke)] bg-white px-3 py-2 text-sm font-medium text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)]"
-                required
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="password"
-                className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]"
-              >
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                placeholder="password"
-                aria-label="Password"
-                className="mt-2 w-full rounded-xl border border-[var(--stroke)] bg-white px-3 py-2 text-sm font-medium text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)]"
-                required
-              />
-            </div>
-            {error ? (
-              <p className="text-sm font-semibold text-[var(--secondary-purple)]">
-                {error}
-              </p>
-            ) : null}
-            <button
-              type="submit"
-              className="w-full rounded-full bg-[var(--secondary-purple)] px-4 py-3 text-xs font-semibold uppercase tracking-[0.25em] text-white transition hover:brightness-110"
-            >
-              Sign in
-            </button>
-            <p className="text-xs text-[var(--gray-text)]">
-              Demo credentials: user / password
-            </p>
-          </form>
-        </section>
-      </main>
-    </div>
+    <AppShell user={user} route={route} onLogout={handleLogout}>
+      {route.page === "board" ? (
+        <Workspace
+          key={route.boardId}
+          user={user}
+          boardId={route.boardId}
+          openCardId={route.cardId}
+        />
+      ) : route.page === "tasks" ? (
+        <TasksView />
+      ) : route.page === "account" ? (
+        <AccountView user={user} onUserChange={setUser} />
+      ) : route.page === "users" && user.isAdmin ? (
+        <UsersView currentUserId={user.id} />
+      ) : (
+        <BoardList />
+      )}
+    </AppShell>
   );
 }

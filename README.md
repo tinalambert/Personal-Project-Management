@@ -1,4 +1,6 @@
-# Project Management MVP
+# Kanban Studio
+
+A project management app with accounts, shared Kanban boards and an AI assistant.
 
 ## Run locally
 
@@ -22,7 +24,7 @@ Windows PowerShell:
 .\scripts\start-windows.ps1
 ```
 
-Open `http://127.0.0.1:8000` and sign in with `user` / `password`.
+Open `http://127.0.0.1:8000` and create an account, or sign in with `user` / `password`. That demo account is an administrator, so change its password on the Account page.
 
 Stop the container:
 
@@ -32,4 +34,6 @@ Stop the container:
 
 Use the matching Linux or Windows stop script on other platforms.
 
-Board data is stored in the Docker volume `pm-data` and survives container rebuilds.
+Data is stored in the Docker volume `pm-data` and survives container rebuilds. When a new version upgrades the database, it first saves a copy next to it, such as `kanban.sqlite3.v1.bak`.
+
+The app is meant for this machine only. Before hosting it anywhere, serve it over HTTPS, set `secure=True` on the session cookie in `backend/app/auth.py`, and add rate limiting to the login.

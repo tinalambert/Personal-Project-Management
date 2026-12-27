@@ -1,6 +1,6 @@
 # Project Plan
 
-This plan is the single source of truth for the MVP. Each part includes a checklist, tests, and success criteria. The implementation should proceed one part at a time. Pause for user approval before starting a new part unless the plan explicitly says it is already approved.
+This plan is the single source of truth for the project. Parts 1 to 10 describe the MVP as it was built; part 11 changes some of its decisions. Each part includes a checklist, tests, and success criteria. The implementation should proceed one part at a time. Pause for user approval before starting a new part unless the plan explicitly says it is already approved.
 
 ## Working assumptions
 
@@ -292,6 +292,28 @@ Status: complete
 - The chat panel is stable and responsive below the board.
 - AI-created or moved cards appear immediately in the UI.
 - Chat displays errors without blocking subsequent use.
+
+## Part 11: Multi-user, multi-board application
+
+Status: complete. This replaces the single login, single board and fixed columns of the MVP.
+
+### Implementation
+
+1. [x] Add registration, server-side sessions, account settings and user administration.
+2. [x] Migrate existing databases to schema version 2, keeping a backup.
+3. [x] Support many boards per user, shared with editors and viewers.
+4. [x] Add, reorder and delete columns, and mark which ones count as done.
+5. [x] Add priority, due date, assignee, labels, checklist and comments to cards.
+6. [x] Add search and filters, an activity log, and a list of the user's tasks.
+7. [x] Let the assistant set the new card fields.
+8. [x] Fix the open findings in docs/review.md.
+
+### Tests
+
+- [x] Every API route rejects requests without a session, and boards are closed to non-members.
+- [x] An MVP database upgrades without losing data, and a failed upgrade changes nothing.
+- [x] Component tests cover each view, dialog and role.
+- [x] Playwright covers accounts, sharing, boards, columns, cards and drag and drop.
 
 ## Verification commands
 
