@@ -1,9 +1,9 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "database": "SQLite",
   "tables": [
     {
-      "name": "users",
+      "name": "boards",
       "columns": [
         {
           "name": "id",
@@ -11,24 +11,37 @@
           "primaryKey": true
         },
         {
-          "name": "username",
+          "name": "owner_id",
+          "type": "INTEGER",
+          "nullable": false,
+          "references": "users.id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "title",
           "type": "TEXT",
           "nullable": false
-        }
-      ],
-      "constraints": [
+        },
         {
-          "type": "UNIQUE",
-          "columns": ["username"]
+          "name": "description",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
         }
       ]
     },
     {
-      "name": "boards",
+      "name": "sessions",
       "columns": [
         {
-          "name": "id",
-          "type": "INTEGER",
+          "name": "token_hash",
+          "type": "TEXT",
           "primaryKey": true
         },
         {
@@ -39,17 +52,9 @@
           "onDelete": "CASCADE"
         },
         {
-          "name": "title",
-          "type": "TEXT",
-          "nullable": false,
-          "default": "My Board"
-        }
-      ],
-      "constraints": [
-        {
-          "type": "UNIQUE",
-          "columns": ["user_id"],
-          "note": "Enforces one board per user."
+          "name": "expires_at",
+          "type": "INTEGER",
+          "nullable": false
         }
       ]
     },
@@ -76,16 +81,20 @@
         {
           "name": "position",
           "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "is_done",
+          "type": "INTEGER",
           "nullable": false,
-          "check": "position >= 0"
+          "default": "0"
         }
       ],
-      "constraints": [
-        {
-          "type": "UNIQUE",
-          "columns": ["board_id", "position"],
-          "note": "Keeps the fixed board columns in a stable order."
-        }
+      "unique": [
+        [
+          "board_id",
+          "position"
+        ]
       ]
     },
     {
@@ -112,28 +121,254 @@
           "name": "details",
           "type": "TEXT",
           "nullable": false,
-          "default": ""
+          "default": "''"
         },
         {
           "name": "position",
           "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "priority",
+          "type": "TEXT",
           "nullable": false,
-          "check": "position >= 0"
+          "default": "'none'"
+        },
+        {
+          "name": "due_date",
+          "type": "TEXT",
+          "nullable": true
+        },
+        {
+          "name": "assignee_id",
+          "type": "INTEGER",
+          "nullable": true,
+          "references": "users.id",
+          "onDelete": "SET NULL"
         }
       ],
-      "constraints": [
+      "unique": [
+        [
+          "column_id",
+          "position"
+        ]
+      ]
+    },
+    {
+      "name": "users",
+      "columns": [
         {
-          "type": "UNIQUE",
-          "columns": ["column_id", "position"],
-          "note": "Keeps cards ordered within each column."
+          "name": "id",
+          "type": "INTEGER",
+          "primaryKey": true
+        },
+        {
+          "name": "username",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "display_name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "password_hash",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "is_admin",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
+        }
+      ],
+      "unique": [
+        [
+          "username"
+        ]
+      ]
+    },
+    {
+      "name": "board_members",
+      "columns": [
+        {
+          "name": "board_id",
+          "type": "INTEGER",
+          "primaryKey": true,
+          "references": "boards.id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "user_id",
+          "type": "INTEGER",
+          "primaryKey": true,
+          "references": "users.id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "role",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "name": "labels",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "primaryKey": true
+        },
+        {
+          "name": "board_id",
+          "type": "INTEGER",
+          "nullable": false,
+          "references": "boards.id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "color",
+          "type": "TEXT",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "board_id",
+          "name"
+        ]
+      ]
+    },
+    {
+      "name": "card_labels",
+      "columns": [
+        {
+          "name": "card_id",
+          "type": "INTEGER",
+          "primaryKey": true,
+          "references": "cards.id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "label_id",
+          "type": "INTEGER",
+          "primaryKey": true,
+          "references": "labels.id",
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "checklist_items",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "primaryKey": true
+        },
+        {
+          "name": "card_id",
+          "type": "INTEGER",
+          "nullable": false,
+          "references": "cards.id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "text",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "done",
+          "type": "INTEGER",
+          "nullable": false,
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "name": "comments",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "primaryKey": true
+        },
+        {
+          "name": "card_id",
+          "type": "INTEGER",
+          "nullable": false,
+          "references": "cards.id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "author_id",
+          "type": "INTEGER",
+          "nullable": true,
+          "references": "users.id",
+          "onDelete": "SET NULL"
+        },
+        {
+          "name": "body",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
+        }
+      ]
+    },
+    {
+      "name": "activity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "primaryKey": true
+        },
+        {
+          "name": "board_id",
+          "type": "INTEGER",
+          "nullable": false,
+          "references": "boards.id",
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "user_id",
+          "type": "INTEGER",
+          "nullable": true,
+          "references": "users.id",
+          "onDelete": "SET NULL"
+        },
+        {
+          "name": "text",
+          "type": "TEXT",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "nullable": false,
+          "default": "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
         }
       ]
     }
-  ],
-  "initialData": {
-    "username": "user",
-    "boardTitle": "My Board",
-    "columns": ["Backlog", "Discovery", "In Progress", "Review", "Done"],
-    "cards": "Seed the existing frontend demo cards only when creating the initial board."
-  }
+  ]
 }

@@ -2,8 +2,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
-  timeout: 60_000,
-  workers: 1,
+  timeout: 30_000,
+  // Every test has its own accounts, so they can run at the same time.
+  fullyParallel: true,
+  workers: 4,
   expect: {
     timeout: 10_000,
   },
@@ -15,6 +17,10 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
     },
   ],
 });

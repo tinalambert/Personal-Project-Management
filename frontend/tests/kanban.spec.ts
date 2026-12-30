@@ -1,177 +1,135 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test, type Account } from "./fixtures";
 
-const userHeaders = { "X-User": "user" };
+const columns = (page: Page) => page.getByTestId(/^column-/);
 
-type BoardPayload = {
-  columns: Array<{ id: string; title: string; cardIds: string[] }>;
-  cards: Record<string, { title: string; details: string }>;
+const openBoard = async (page: Page, account: Account) => {
+  await page.goto(`/#/boards/${account.boardId}`);
+  await expect(columns(page)).toHaveCount(5);
 };
 
-const login = async (page: Page) => {
-  await page.goto("/");
-  await page.getByPlaceholder("user").fill("user");
-  await page.getByPlaceholder("password").fill("password");
-  await page.getByRole("button", { name: /sign in/i }).click();
-};
+const pageOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
-const getColumnByTitle = (page: Page, title: string) =>
-  page.locator('[data-testid^="column-"]').filter({
-    has: page.locator(`input[aria-label="Column title"][value="${title}"]`),
-  });
-
-const getBoard = async (page: Page) => {
-  const response = await page.request.get("/api/board", { headers: userHeaders });
-  expect(response.ok()).toBeTruthy();
-  return response.json() as Promise<BoardPayload>;
-};
-
-test("loads the kanban board", async ({ page }) => {
-  await login(page);
-  await expect(page.getByRole("heading", { name: "Kanban Studio" })).toBeVisible();
-  await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
-});
-
-test("places the chat panel below the full-width board", async ({ page }) => {
+test("lays out the board, the card actions and the chat panel", async ({ page, account }) => {
+  await account.addCard(0, "A card with a title long enough to wrap onto more lines");
   await page.setViewportSize({ width: 1280, height: 900 });
-  await login(page);
+  await openBoard(page, account);
 
-  const columns = page.locator('[data-testid^="column-"]');
-  const columnBoxes = await Promise.all(
-    Array.from({ length: 5 }, (_, index) => columns.nth(index).boundingBox())
-  );
-  const resolvedColumnBoxes = columnBoxes.filter(
-    (box): box is NonNullable<typeof box> => box !== null
-  );
-  const chatBox = await page.locator("aside").boundingBox();
+  const first = (await columns(page).first().boundingBox())!;
+  const last = (await columns(page).last().boundingBox())!;
+  const chat = (await page.locator("aside").boundingBox())!;
+  expect(last.y).toBe(first.y);
+  expect(chat.y).toBeGreaterThan(first.y + first.height);
+  expect(chat.width).toBeGreaterThan(first.width * 4);
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
 
-  expect(resolvedColumnBoxes).toHaveLength(5);
-  expect(chatBox).not.toBeNull();
-  const boardBottom = Math.max(
-    ...resolvedColumnBoxes.map((box) => box.y + box.height)
-  );
-  expect(chatBox!.y).toBeGreaterThan(boardBottom);
-  expect(chatBox!.width).toBeGreaterThan(resolvedColumnBoxes[0].width * 4);
-
-  const firstCard = page.locator('[data-testid^="card-"]').first();
-  const cardBox = await firstCard.boundingBox();
-  const editButtonBox = await firstCard
-    .getByRole("button", { name: /^edit /i })
-    .boundingBox();
-  const removeButtonBox = await firstCard
-    .getByRole("button", { name: /^delete /i })
-    .boundingBox();
-  expect(cardBox).not.toBeNull();
-  expect(editButtonBox).not.toBeNull();
-  expect(removeButtonBox).not.toBeNull();
-  expect(editButtonBox!.x).toBeGreaterThanOrEqual(cardBox!.x);
-  expect(removeButtonBox!.x + removeButtonBox!.width).toBeLessThanOrEqual(
-    cardBox!.x + cardBox!.width
-  );
+  // The icons sit side by side in the top right corner of the card.
+  const card = (await page.getByRole("article").boundingBox())!;
+  const edit = (await page.getByRole("button", { name: /^Edit/ }).boundingBox())!;
+  const remove = (await page.getByRole("button", { name: /^Delete A card/ }).boundingBox())!;
+  expect(edit.y).toBe(remove.y);
+  expect(edit.y).toBeLessThan(card.y + 20);
+  expect(edit.x).toBeGreaterThan(card.x + card.width / 2);
+  expect(remove.x + remove.width).toBeLessThanOrEqual(card.x + card.width);
 });
 
-test("rejects invalid credentials and logs out after valid login", async ({ page }) => {
-  await page.goto("/");
-  await page.getByPlaceholder("user").fill("wrong");
-  await page.getByPlaceholder("password").fill("password");
-  await page.getByRole("button", { name: /sign in/i }).click();
-  await expect(page.getByText("Incorrect username or password.")).toBeVisible();
-
-  await page.getByPlaceholder("user").fill("user");
-  await page.getByRole("button", { name: /sign in/i }).click();
-  await expect(page.getByRole("heading", { name: "Kanban Studio" })).toBeVisible();
-  await page.getByRole("button", { name: /log out/i }).click();
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+test("scrolls the columns sideways on a narrow screen", async ({ page, account }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openBoard(page, account);
+  expect((await columns(page).first().boundingBox())!.width).toBeGreaterThanOrEqual(220);
+  await expect(columns(page).last()).not.toBeInViewport();
+  await columns(page).last().scrollIntoViewIfNeeded();
+  await expect(columns(page).last()).toBeInViewport({ ratio: 0.3 });
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("adds a card to a column", async ({ page }) => {
-  await login(page);
-  const firstColumn = getColumnByTitle(page, "Backlog");
-  const title = `Playwright card ${Date.now()}`;
-  let createdCardId: string | undefined;
+test("adds a card, edits everything on it, and finds it again", async ({ page, account }) => {
+  await account.post(`/api/boards/${account.boardId}/labels`, { name: "Bug", color: "red" });
+  await openBoard(page, account);
+  const backlog = columns(page).first();
+  await backlog.getByRole("button", { name: "Add a card" }).click();
+  await backlog.getByLabel("New card title").fill("Fix login");
+  await backlog.getByRole("button", { name: "Add card" }).click();
 
-  try {
-    await firstColumn.getByRole("button", { name: /add a card/i }).click();
-    await firstColumn.getByPlaceholder("Card title").fill(title);
-    await firstColumn.getByPlaceholder("Details").fill("Added via e2e.");
-    await firstColumn.getByRole("button", { name: /add card/i }).click();
-    await expect(firstColumn.getByText(title)).toBeVisible();
+  await page.getByRole("button", { name: "Edit Fix login" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Card details").fill("Safari only");
+  await dialog.getByLabel("Priority").selectOption("high");
+  await dialog.getByLabel("Due date").fill("2020-01-02");
+  await dialog.getByLabel("Assignee").selectOption(account.id);
+  await dialog.getByRole("button", { name: "Bug" }).click();
+  await dialog.getByLabel("New checklist item").fill("Reproduce");
+  await dialog.getByRole("button", { name: "Add item" }).click();
+  const item = dialog.getByRole("checkbox", { name: "Reproduce" });
+  await item.click();
+  await expect(item).toBeChecked();
+  await dialog.getByLabel("New comment").fill("Seen twice today");
+  await dialog.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(dialog.getByText("Seen twice today")).toBeVisible();
+  // Using the checklist and comments must not lose the unsaved fields.
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
 
-    const board = await getBoard(page);
-    createdCardId = Object.keys(board.cards).find(
-      (id) => board.cards[id].title === title
-    );
-    expect(createdCardId).toBeTruthy();
-  } finally {
-    if (createdCardId) {
-      await page.request.delete(`/api/cards/${createdCardId}`, {
-        headers: userHeaders,
-      });
-    }
+  await page.reload();
+  const card = page.getByRole("article");
+  for (const text of ["Safari only", "high", "Overdue", "Bug", "1/1", account.username]) {
+    await expect(card).toContainText(text);
   }
+
+  await page.getByLabel("Filter by due date").selectOption("overdue");
+  await expect(card).toBeVisible();
+  await page.getByLabel("Search cards").fill("nothing like this");
+  await expect(card).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(card).toBeVisible();
+
+  await page.getByRole("link", { name: "My tasks" }).click();
+  await page.getByRole("link", { name: /Fix login/ }).click();
+  await expect(dialog.getByLabel("Card title")).toHaveValue("Fix login");
+  await dialog.getByLabel("Card title").fill("Not saved");
+  page.once("dialog", (question) => void question.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByLabel("Card title")).toHaveValue("Not saved");
+  page.once("dialog", (question) => void question.accept());
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`#/boards/${account.boardId}$`));
+
+  await page.getByRole("button", { name: "Activity" }).click();
+  await expect(dialog.getByText('added card "Fix login"')).toBeVisible();
 });
 
-test("moves a card between columns", async ({ page }) => {
-  await login(page);
-  const board = await getBoard(page);
-  const sourceColumn = board.columns.find((column) =>
-    column.cardIds.some((id) => board.cards[id].title === "Align roadmap themes")
-  );
-  const targetColumn = board.columns.find((column) => column.title === "Review");
-  const cardId = sourceColumn?.cardIds.find(
-    (id) => board.cards[id].title === "Align roadmap themes"
-  );
-  expect(sourceColumn).toBeTruthy();
-  expect(targetColumn).toBeTruthy();
-  expect(cardId).toBeTruthy();
-  const originalPosition = sourceColumn!.cardIds.indexOf(cardId!);
+test("adds, renames, moves and deletes a column", async ({ page, account }) => {
+  await openBoard(page, account);
+  await page.getByRole("button", { name: "Add column" }).click();
+  await expect(columns(page)).toHaveCount(6);
+  const title = columns(page).last().getByLabel("Column title");
+  await title.fill("Blocked");
+  await title.press("Enter");
 
-  try {
-    const card = page.locator("article", { hasText: "Align roadmap themes" }).first();
-    const target = getColumnByTitle(page, "Review");
-    const cardBox = await card.boundingBox();
-    const columnBox = await target.boundingBox();
-    if (!cardBox || !columnBox) {
-      throw new Error("Unable to resolve drag coordinates.");
-    }
+  await page.getByLabel("Options for Blocked").click();
+  await expect(page.getByRole("button", { name: "Move left" })).toBeVisible();
+  await page.getByRole("heading", { name: "My Board" }).click();
+  await expect(page.getByRole("button", { name: "Move left" })).toBeHidden();
+  await page.getByLabel("Options for Blocked").click();
+  await page.getByRole("button", { name: "Move left" }).click();
+  await expect(columns(page).nth(4).getByLabel("Column title")).toHaveValue("Blocked");
+  await page.reload();
+  await expect(columns(page).nth(4).getByLabel("Column title")).toHaveValue("Blocked");
 
-    await page.mouse.move(
-      cardBox.x + cardBox.width / 2,
-      cardBox.y + cardBox.height / 2
-    );
-    await page.mouse.down();
-    await page.mouse.move(
-      columnBox.x + columnBox.width / 2,
-      columnBox.y + 120,
-      { steps: 12 }
-    );
-    await page.mouse.up();
-    await expect(target.getByText("Align roadmap themes")).toBeVisible();
-  } finally {
-    await page.request.patch(`/api/cards/${cardId}`, {
-      headers: userHeaders,
-      data: { column_id: Number(sourceColumn!.id), position: originalPosition },
-    });
-  }
+  await page.getByLabel("Options for Blocked").click();
+  await page.getByRole("button", { name: "Delete column" }).click();
+  await expect(columns(page)).toHaveCount(5);
 });
 
 test.describe("card positions", () => {
-  // Three temporary cards at the top of the first column, plus one in the second.
+  // Three cards in the first column, and one in the second.
   let first: string, second: string, third: string, other: string;
 
-  const createCard = async (page: Page, columnId: string, position: number) => {
-    const response = await page.request.post("/api/cards", {
-      headers: userHeaders,
-      data: { column_id: Number(columnId), title: `Drag ${position}`, position },
-    });
-    return (await response.json()).id as string;
-  };
-
-  const columnCards = async (page: Page, index: number) =>
-    (await getBoard(page)).columns[index].cardIds;
-
   const center = async (page: Page, cardId: string) => {
-    const box = await page.getByTestId(`card-card-${cardId}`).boundingBox();
-    return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
+    const box = (await page.getByTestId(`card-card-${cardId}`).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   };
 
   const drag = async (
@@ -189,200 +147,113 @@ test.describe("card positions", () => {
     await page.waitForTimeout(500);
   };
 
-  test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1400, height: 1400 });
-    const { columns } = await getBoard(page);
-    first = await createCard(page, columns[0].id, 0);
-    second = await createCard(page, columns[0].id, 1);
-    third = await createCard(page, columns[0].id, 2);
-    other = await createCard(page, columns[1].id, 0);
-    await login(page);
+  const order = async (account: Account) =>
+    (await account.board()).columns.slice(0, 2).map((column) => column.cardIds);
+
+  test.beforeEach(async ({ page, account }) => {
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    first = await account.addCard(0, "First");
+    second = await account.addCard(0, "Second");
+    third = await account.addCard(0, "Third");
+    other = await account.addCard(1, "Other");
+    await openBoard(page, account);
     await page.getByTestId(`card-card-${first}`).waitFor();
   });
 
-  test.afterEach(async ({ page }) => {
-    for (const id of [first, second, third, other]) {
-      await page.request.delete(`/api/cards/${id}`, { headers: userHeaders });
-    }
-  });
-
-  test("stay the same when a card is released where it started", async ({ page }) => {
-    const before = await getBoard(page);
+  test("stay the same when a card is released where it started", async ({ page, account }) => {
     const start = await center(page, first);
     await drag(page, start, { x: start.x + 12, y: start.y + 5 });
-    expect(await getBoard(page)).toEqual(before);
+    expect(await order(account)).toEqual([[first, second, third], [other]]);
   });
 
-  test("stay the same when a card is dropped outside the board", async ({ page }) => {
-    const before = await getBoard(page);
+  test("stay the same when a card is dropped outside the board", async ({ page, account }) => {
     await drag(page, await center(page, other), { x: 5, y: 5 });
-    expect(await getBoard(page)).toEqual(before);
+    expect(await order(account)).toEqual([[first, second, third], [other]]);
   });
 
-  test("follow a drag within a column", async ({ page }) => {
+  test("follow a drag within a column", async ({ page, account }) => {
     await drag(page, await center(page, first), await center(page, third));
-    expect((await columnCards(page, 0)).slice(0, 3)).toEqual([second, third, first]);
+    expect(await order(account)).toEqual([[second, third, first], [other]]);
   });
 
-  test("insert before the card dropped on in another column", async ({ page }) => {
+  test("insert before the card dropped on in another column", async ({ page, account }) => {
     await drag(page, await center(page, other), await center(page, second));
-    expect((await columnCards(page, 0)).slice(0, 4)).toEqual([
-      first,
-      other,
-      second,
-      third,
-    ]);
+    expect(await order(account)).toEqual([[first, other, second, third], []]);
   });
 
-  test("append when dropped below the last card", async ({ page }) => {
-    const column = page.locator('[data-testid^="column-"]').nth(1);
-    const lastCard = column.locator("article").last();
-    const box = (await lastCard.boundingBox())!;
-    await drag(page, await center(page, first), {
-      x: box.x + box.width / 2,
-      y: box.y + box.height + 20,
-    });
-    expect((await columnCards(page, 1)).at(-1)).toBe(first);
+  test("append when dropped below the last card", async ({ page, account }) => {
+    const target = await center(page, other);
+    await drag(page, await center(page, first), { x: target.x, y: target.y + 80 });
+    expect(await order(account)).toEqual([[second, third], [other, first]]);
   });
 
-  test("can be changed with the keyboard", async ({ page }) => {
+  test("can be changed with the keyboard", async ({ page, account }) => {
     await page.getByTestId(`card-card-${first}`).focus();
     for (const key of ["Space", "ArrowDown", "Space"]) {
       await page.keyboard.press(key);
       await page.waitForTimeout(400);
     }
-    expect((await columnCards(page, 0)).slice(0, 3)).toEqual([second, first, third]);
-  });
-
-  test("ignore the keyboard while a card is being edited", async ({ page }) => {
-    const card = page.getByTestId(`card-card-${first}`);
-    await card.getByRole("button", { name: /^edit/i }).press("Enter");
-    await card.getByLabel("Card title").fill("");
-    await card.getByLabel("Card title").pressSequentially("Two words");
-    await expect(card.getByLabel("Card title")).toHaveValue("Two words");
+    expect(await order(account)).toEqual([[second, first, third], [other]]);
   });
 });
 
-test("edits a card and renames a column persistently", async ({ page }) => {
-  await login(page);
-  const board = await getBoard(page);
-  const column = board.columns[0];
-  const cardId = column.cardIds[0];
-  const card = board.cards[cardId];
-  const originalTitle = column.title;
-  const nextColumnTitle = `${originalTitle} E2E`;
-  const nextCardTitle = `${card.title} E2E`;
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+  test.skip(({ browserName }) => browserName !== "chromium", "Touch input needs Chromium.");
 
-  try {
-    const cardArticle = page.getByTestId(`card-card-${cardId}`);
-    await cardArticle.getByRole("button", { name: `Edit ${card.title}` }).click();
-    await page.getByLabel("Card title").fill(nextCardTitle);
-    await page.getByLabel("Card details").fill(`${card.details} Updated.`);
-    await cardArticle.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText(nextCardTitle)).toBeVisible();
+  // Touches the card, optionally holds it still, then moves the finger.
+  const swipe = async (page: Page, hold: number, dx: number, dy: number) => {
+    const box = (await page.getByRole("article").first().boundingBox())!;
+    const start = { x: box.x + 40, y: box.y + 20 };
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", step = 0) =>
+      client.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints:
+          type === "touchEnd"
+            ? []
+            : [{ x: start.x + (dx * step) / 12, y: start.y + (dy * step) / 12 }],
+      });
+    await touch("touchStart");
+    await page.waitForTimeout(hold);
+    for (let step = 1; step <= 12; step += 1) {
+      await touch("touchMove", step);
+      await page.waitForTimeout(16);
+    }
+    await page.waitForTimeout(200);
+    await touch("touchEnd");
+    await page.waitForTimeout(500);
+  };
 
-    const columnTitle = page.getByLabel("Column title").nth(0);
-    await columnTitle.fill(nextColumnTitle);
-    await columnTitle.press("Enter");
-    await expect(columnTitle).toHaveValue(nextColumnTitle);
+  test("holding a card drags it, and swiping scrolls", async ({ page, account }) => {
+    await page.setViewportSize({ width: 800, height: 600 });
+    const card = await account.addCard(0, "Touch me");
+    await openBoard(page, account);
+    await page.getByRole("article").waitFor();
 
-    await page.reload();
-    await login(page);
-    await expect(page.getByText(nextCardTitle)).toBeVisible();
-    await expect(page.getByLabel("Column title").nth(0)).toHaveValue(
-      nextColumnTitle
+    await swipe(page, 0, 0, -150);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    expect((await account.board()).columns[0].cardIds).toEqual([card]);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const [from, to] = await Promise.all(
+      [0, 1].map((index) => columns(page).nth(index).boundingBox())
     );
-  } finally {
-    await page.request.patch(`/api/cards/${cardId}`, {
-      headers: userHeaders,
-      data: { title: card.title, details: card.details },
-    });
-    await page.request.patch(`/api/columns/${column.id}`, {
-      headers: userHeaders,
-      data: { title: originalTitle },
-    });
-  }
+    await swipe(page, 400, to!.x - from!.x, 30);
+    expect((await account.board()).columns[1].cardIds).toEqual([card]);
+  });
 });
 
-test("chat displays an AI response and applies its board update", async ({ page }) => {
-  await page.route("**/api/chat", (route) =>
-    route.fulfill({
-      json: {
-        response: "I added the requested card.",
-        actions: [
-          {
-            type: "create_card",
-            column_id: 1,
-            title: "AI-created browser card",
-            details: "Created by the mocked assistant.",
-            position: 2,
-          },
-        ],
-        board: {
-          board: { id: "1", title: "My Board" },
-          columns: [
-            { id: "1", title: "Backlog", position: 0, cardIds: ["1", "2", "9"] },
-            { id: "2", title: "Discovery", position: 1, cardIds: ["3"] },
-            { id: "3", title: "In Progress", position: 2, cardIds: ["4", "5"] },
-            { id: "4", title: "Review", position: 3, cardIds: ["6"] },
-            { id: "5", title: "Done", position: 4, cardIds: ["7", "8"] },
-          ],
-          cards: {
-            "1": {
-              id: "1",
-              title: "Align roadmap themes",
-              details: "Draft quarterly themes with impact statements and metrics.",
-            },
-            "2": {
-              id: "2",
-              title: "Gather customer signals",
-              details: "Review support tags, sales notes, and churn feedback.",
-            },
-            "3": {
-              id: "3",
-              title: "Prototype analytics view",
-              details: "Sketch initial dashboard layout and key drill-downs.",
-            },
-            "4": {
-              id: "4",
-              title: "Refine status language",
-              details: "Standardize column labels and tone across the board.",
-            },
-            "5": {
-              id: "5",
-              title: "Design card layout",
-              details: "Add hierarchy and spacing for scanning dense lists.",
-            },
-            "6": {
-              id: "6",
-              title: "QA micro-interactions",
-              details: "Verify hover, focus, and loading states.",
-            },
-            "7": {
-              id: "7",
-              title: "Ship marketing page",
-              details: "Final copy approved and asset pack delivered.",
-            },
-            "8": {
-              id: "8",
-              title: "Close onboarding sprint",
-              details: "Document release notes and share internally.",
-            },
-            "9": {
-              id: "9",
-              title: "AI-created browser card",
-              details: "Created by the mocked assistant.",
-            },
-          },
-        },
-      },
-    })
-  );
-  await login(page);
-
-  await page.getByLabel("Chat message").fill("Add a browser card");
+test("chat shows the reply and the changed board", async ({ page, account }) => {
+  await openBoard(page, account);
+  // Only the assistant is replaced; the board change is a real one.
+  await page.route("**/api/boards/*/chat", async (route) => {
+    await account.addCard(0, "Card from the assistant");
+    await route.fulfill({ json: { response: "I added the card.", actionCount: 1 } });
+  });
+  await page.getByLabel("Chat message").fill("Add a card");
   await page.getByRole("button", { name: "Send" }).click();
 
-  await expect(page.getByText("I added the requested card.")).toBeVisible();
-  await expect(page.getByText("AI-created browser card")).toBeVisible();
+  await expect(page.getByText("I added the card.")).toBeVisible();
+  await expect(page.getByRole("article")).toContainText("Card from the assistant");
 });

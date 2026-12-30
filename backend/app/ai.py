@@ -4,7 +4,6 @@ import os
 import httpx
 from fastapi import HTTPException
 
-
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_MODEL = "openai/gpt-oss-120b"
 # Limit for the whole call. Keep it below CHAT_TIMEOUT in frontend/src/lib/api.ts.
@@ -22,14 +21,17 @@ async def request_openrouter(
             detail="OPENROUTER_API_KEY is not configured.",
         )
 
+    request_payload = {"model": OPENROUTER_MODEL, "messages": messages}
+    if response_format is not None:
+        request_payload["response_format"] = response_format
+        # Skip providers that would ignore the schema.
+        request_payload["provider"] = {"require_parameters": True}
+
     try:
         async with (
             asyncio.timeout(OPENROUTER_TIMEOUT),
             httpx.AsyncClient(timeout=OPENROUTER_TIMEOUT) as client,
         ):
-            request_payload = {"model": OPENROUTER_MODEL, "messages": messages}
-            if response_format is not None:
-                request_payload["response_format"] = response_format
             response = await client.post(
                 OPENROUTER_URL,
                 headers={"Authorization": f"Bearer {api_key}"},

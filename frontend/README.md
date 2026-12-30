@@ -1,6 +1,6 @@
 # Kanban Studio
 
-The Next.js frontend for the Project Management MVP. It is exported as a static site and served by the FastAPI backend.
+The Next.js frontend for the project management app. It is exported as a static site and served by the FastAPI backend.
 
 ## Run
 

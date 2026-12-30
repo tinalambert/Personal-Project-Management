@@ -1,11 +1,10 @@
-"use client";
-
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   closestCenter,
@@ -19,18 +18,26 @@ import {
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
-import { moveCard, type BoardData, type Column } from "@/lib/kanban";
+import {
+  matchesFilter,
+  moveCard,
+  type BoardData,
+  type CardFilter,
+  type Column,
+} from "@/lib/kanban";
 
 type KanbanBoardProps = {
   board: BoardData;
+  filter: CardFilter;
   onBoardChange: (board: BoardData) => void;
-  onLogout: () => void;
   onRenameColumn: (columnId: string, title: string) => void;
+  onMoveColumn: (columnId: string, position: number) => void;
+  onToggleColumnDone: (columnId: string) => void;
+  onDeleteColumn: (columnId: string) => void;
   onAddCard: (columnId: string, title: string, details: string) => Promise<boolean>;
+  onOpenCard: (cardId: string) => void;
   onDeleteCard: (cardId: string) => void;
-  onEditCard: (cardId: string, title: string, details: string) => Promise<boolean>;
   onMoveCard: (cardId: string, nextColumns: Column[]) => void;
-  chatPanel?: ReactNode;
 };
 
 // The pointer must be inside a column. Within it, the target is the nearest card,
@@ -65,20 +72,26 @@ const detectCollisions: CollisionDetection = (args) => {
 
 export const KanbanBoard = ({
   board,
+  filter,
   onBoardChange,
-  onLogout,
   onRenameColumn,
+  onMoveColumn,
+  onToggleColumnDone,
+  onDeleteColumn,
   onAddCard,
+  onOpenCard,
   onDeleteCard,
-  onEditCard,
   onMoveCard,
-  chatPanel,
 }: KanbanBoardProps) => {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(MouseSensor, {
       activationConstraint: { distance: 6 },
+    }),
+    // A swipe scrolls, so a card must be held before it can be dragged.
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 200, tolerance: 8 },
     }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
@@ -128,87 +141,49 @@ export const KanbanBoard = ({
   const activeCard = activeCardId ? board.cards[activeCardId] : null;
 
   return (
-    <div className="relative overflow-hidden">
-      <div className="pointer-events-none absolute left-0 top-0 h-[420px] w-[420px] -translate-x-1/3 -translate-y-1/3 rounded-full bg-[radial-gradient(circle,_rgba(32,157,215,0.25)_0%,_rgba(32,157,215,0.05)_55%,_transparent_70%)]" />
-      <div className="pointer-events-none absolute bottom-0 right-0 h-[520px] w-[520px] translate-x-1/4 translate-y-1/4 rounded-full bg-[radial-gradient(circle,_rgba(117,57,145,0.18)_0%,_rgba(117,57,145,0.05)_55%,_transparent_75%)]" />
-
-      <main className="relative mx-auto flex min-h-screen max-w-[1500px] flex-col gap-10 px-6 pb-16 pt-12">
-        <header className="flex flex-col gap-6 rounded-[32px] border border-[var(--stroke)] bg-white/80 p-8 shadow-[var(--shadow)] backdrop-blur">
-          <div className="flex flex-wrap items-start justify-between gap-6">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[var(--gray-text)]">
-                Single Board Kanban
-              </p>
-              <h1 className="mt-3 font-display text-4xl font-semibold text-[var(--navy-dark)]">
-                Kanban Studio
-              </h1>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--gray-text)]">
-                Keep momentum visible. Rename columns, drag cards between stages,
-                and capture quick notes without getting buried in settings.
-              </p>
-            </div>
-            <div className="flex flex-col items-start gap-3">
-              <button
-                type="button"
-                onClick={onLogout}
-                className="rounded-full border border-[var(--stroke)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--navy-dark)] transition hover:border-[var(--primary-blue)]"
-              >
-                Log out
-              </button>
-              <div className="rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] px-5 py-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--gray-text)]">
-                  Focus
-                </p>
-                <p className="mt-2 text-lg font-semibold text-[var(--primary-blue)]">
-                  One board. Five columns. Zero clutter.
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            {board.columns.map((column) => (
-              <div
-                key={`${column.id}-${column.title}`}
-                className="flex items-center gap-2 rounded-full border border-[var(--stroke)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--navy-dark)]"
-              >
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-yellow)]" />
-                {column.title}
-              </div>
-            ))}
-          </div>
-        </header>
-
-        <DndContext
-          sensors={sensors}
-          measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-          collisionDetection={detectCollisions}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragCancel={() => setActiveCardId(null)}
-        >
-          <section className="grid gap-6 lg:grid-cols-5">
-            {board.columns.map((column) => (
-              <KanbanColumn
-                key={column.id}
-                column={column}
-                cards={column.cardIds.map((cardId) => board.cards[cardId])}
-                onRename={handleRenameColumn}
-                onAddCard={onAddCard}
-                onDeleteCard={handleDeleteCard}
-                onEditCard={onEditCard}
-              />
-            ))}
-          </section>
-          <DragOverlay>
-            {activeCard ? (
-              <div className="w-[260px]">
-                <KanbanCardPreview card={activeCard} />
-              </div>
-            ) : null}
-          </DragOverlay>
-        </DndContext>
-        {chatPanel ? <div>{chatPanel}</div> : null}
-      </main>
-    </div>
+    <DndContext
+      sensors={sensors}
+      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+      collisionDetection={detectCollisions}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => setActiveCardId(null)}
+    >
+      {/* Columns share the width, and scroll sideways once they would get too narrow. */}
+      <section
+        aria-label="Board columns"
+        className="-mx-4 grid flex-1 auto-cols-[minmax(220px,1fr)] grid-flow-col gap-4 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6"
+      >
+        {board.columns.map((column, index) => (
+          <KanbanColumn
+            key={column.id}
+            board={board}
+            column={column}
+            index={index}
+            // Dragging still works on the full columns, so hidden cards keep their place.
+            cards={column.cardIds
+              .map((cardId) => board.cards[cardId])
+              .filter((card) => matchesFilter(card, column.isDone, filter))}
+            onRename={handleRenameColumn}
+            onMove={onMoveColumn}
+            onToggleDone={onToggleColumnDone}
+            onDelete={onDeleteColumn}
+            onAddCard={onAddCard}
+            onOpenCard={onOpenCard}
+            onDeleteCard={handleDeleteCard}
+          />
+        ))}
+      </section>
+      <DragOverlay>
+        {activeCard ? (
+          <KanbanCardPreview
+            card={activeCard}
+            isDone={false}
+            labels={board.labels}
+            members={board.members}
+          />
+        ) : null}
+      </DragOverlay>
+    </DndContext>
   );
 };

@@ -2,65 +2,55 @@
 
 ## Purpose
 
-The frontend is a Next.js 16 / React 19 client for the Project Management MVP. It presents a single Kanban board, login state, card and column controls, drag-and-drop, and an AI chat panel below the board.
+The frontend is a Next.js 16 / React 19 client for the project management app: accounts, boards, cards, user administration, and an AI chat panel below each board.
 
 ## Architecture
 
-- `src/app/page.tsx`
-  - Renders the login screen using the hardcoded MVP credentials `user` / `password`, then the workspace.
-- `src/components/Workspace.tsx`
-  - Owns board loading, chat state, mutations, and error state for the signed-in user.
-- `src/app/layout.tsx`
-  - Defines page metadata and loads the Manrope and Space Grotesk fonts.
-- `src/app/globals.css`
-  - Defines Tailwind imports and application color variables.
-- `src/components/KanbanBoard.tsx`
-  - Owns drag-and-drop context and coordinates board-level mutations.
-- `src/components/KanbanColumn.tsx`
-  - Renders a fixed board column, rename input, card list, and add-card form.
-- `src/components/KanbanCard.tsx`
-  - Renders sortable cards, inline editing, and delete controls.
-- `src/components/KanbanCardPreview.tsx`
-  - Renders the drag overlay.
-- `src/components/ChatPanel.tsx`
-  - Renders the chat panel below the board, including history, loading state, errors, and message submission.
-- `src/components/NewCardForm.tsx`
-  - Handles inline card creation.
-- `src/lib/kanban.ts`
-  - Defines board types, input length limits, test board data, id prefix helpers, card movement, and location lookup.
-- `src/lib/api.ts`
-  - Wraps backend fetch calls and converts backend board ids to frontend-prefixed ids.
-- `src/test/setup.ts`
-  - Configures the Vitest jsdom test environment.
-- `tests/kanban.spec.ts`
-  - Contains Playwright coverage for the user-facing board.
-- `tests/static-page.spec.ts`
-  - Smoke tests login and board rendering through the FastAPI-served export.
+- `src/app/page.tsx`: checks the session, then shows the login form or the view in the URL hash.
+- `src/app/layout.tsx`, `src/app/globals.css`: metadata, fonts, Tailwind and color variables.
+- `src/components/`
+  - `AuthForm`, `AppShell` (header and navigation), `Backdrop`
+  - `BoardList`, `TasksView`, `UsersView`, `AccountView`: one per view
+  - `LoadError`: load error with a Retry button
+  - `Workspace`: one open board, with its filters, chat and dialogs
+  - `BoardToolbar`: board heading, filters and buttons
+  - `KanbanBoard`, `KanbanColumn`, `ColumnMenu`, `KanbanCard`, `KanbanCardPreview`, `NewCardForm`: the board and drag and drop
+  - `Dialog`, and the `CardDialog`, `BoardSettings` and `ActivityDialog` built on it
+  - `CardDiscussion`: the checklist and comments in `CardDialog`
+  - `ChatPanel`
+- `src/lib/`
+  - `kanban.ts`: board types, input limits, filters, dates, id prefixes, and card movement
+  - `api.ts`: one function per backend endpoint, and `toBoardData`
+  - `hooks.ts`: `useLoad` for a view's data, `useAction` for a form's busy and error state
+  - `useBoard.ts`: loads one board, saves changes one at a time, and reloads
+  - `useChat.ts`: chat messages, sending and errors
+  - `route.ts`: URL hash routes
+  - `ui.ts`: shared Tailwind class names
+- `src/test/data.ts`: test data and `mockServer`, which replaces `fetch`.
+- `src/test/workspace.tsx`: opens a board in `Workspace` for component tests.
+- `tests/`: Playwright tests. `fixtures.ts` creates a temporary account for each test.
 
 ## Runtime state
 
-- Board and chat state are held in React state in `Workspace`.
-- The board is loaded from and persisted to the backend, which must be running. Chat history is not persisted.
-- Login state is client-only for the MVP and does not use a persistent token.
-- Logout unmounts `Workspace`, which clears board and chat state.
-- Backend errors should be surfaced in the existing board or chat error areas.
+- The session is an HttpOnly cookie, so scripts cannot read it. `GET /api/auth/me` says who is signed in.
+- Leaving a board unmounts `Workspace`, which clears its chat and filters. Chat history is not persisted.
+- Boards reload when the window regains focus, to pick up changes by other members.
+- Viewers get a read-only board. Hide controls they cannot use; the backend enforces the roles.
+- Show `errorMessage(error, fallback)` near the control that failed, with `role="alert"`.
 
 ## Backend integration
 
-- API calls use relative `/api/*` URLs unless `NEXT_PUBLIC_API_BASE` is set.
-- All API calls send `X-User` with the active username.
-- Backend numeric ids are prefixed for drag-and-drop:
-  - Columns use `col-`.
-  - Cards use `card-`.
-- Strip prefixes with `fromColumnId` or `fromCardId` before numeric API parameters.
-- `toBoardData` converts API payloads into the frontend `BoardData` shape.
+- API calls use relative `/api/*` URLs.
+- Column and card ids are prefixed (`col-`, `card-`) for drag-and-drop by `toBoardData`. The functions in `api.ts` take prefixed ids and strip them. Other ids are not prefixed.
 
 ## Drag and drop
 
 - `@dnd-kit/core` and `@dnd-kit/sortable` provide drag-and-drop behavior.
 - `KanbanBoard` computes the next column and card position, updates local state, and invokes the mutation callback.
 - `findCardLocation` resolves the resulting column and card position.
+- Filters only hide cards. Moves are computed on the full columns, so hidden cards keep their place.
 - Dropping on a card inserts at that card's position, in the same or another column. Dropping below the last card appends. Dropping in place or outside every column does nothing.
+- On touch screens, hold a card to pick it up; a swipe scrolls.
 - Cards can also be moved with the keyboard: Space to pick up, arrow keys to move, Space to drop.
 
 ## Build and serving
@@ -72,21 +62,23 @@ The frontend is a Next.js 16 / React 19 client for the Project Management MVP. I
 
 ## Styling
 
-- Use Tailwind CSS 4 utility classes and existing global CSS variables.
+- Use Tailwind CSS 4 utility classes, the shared class names in `lib/ui.ts`, and existing global CSS variables.
 - Preserve the project color scheme:
   - Accent yellow: `#ecad0a`
   - Primary blue: `#209dd7`
   - Secondary purple: `#753991`
   - Dark navy: `#032147`
   - Gray text: `#888888`
+- Use `lucide-react` for icons. Icon-only buttons need an `aria-label` and a `title`.
+- Columns share the board width and scroll sideways below 220px each; the page itself must not scroll sideways.
 - Prefer existing spacing, border, shadow, and typography patterns.
 
 ## Testing
 
 - Unit/component tests use Vitest, jsdom, React Testing Library, and jest-dom.
 - Test files live next to source under `src/**/*.test.ts` or `src/**/*.test.tsx`.
-- Playwright uses Chromium and targets the backend-served app at port 8000, which must already be running.
-- Browser tests use the shared persistent board sequentially and clean up test mutations.
+- Playwright uses Chromium and WebKit (install both with `npx playwright install chromium webkit`) and targets the backend-served app at port 8000, which must already be running.
+- Browser tests run in parallel, each with its own temporary accounts.
 
 Commands:
 

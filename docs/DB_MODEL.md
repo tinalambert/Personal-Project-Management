@@ -1,28 +1,32 @@
 # SQLite database model
 
-The schema is implemented in `backend/app/database.py`. It stores one board per user while retaining separate user records for future multi-user use.
+The schema is defined by the migrations in `backend/app/migrations.py`, and listed in [kanban-schema.json](./kanban-schema.json).
 
 ## Tables
 
-- `users` has a unique username. The MVP login remains hardcoded in the frontend, so credentials are not stored in SQLite.
-- `boards` belongs to one user. A unique `user_id` enforces one board per user.
-- `columns` belongs to a board and has an ordered position. The API creates the five fixed columns on first setup; users can rename them but cannot add, remove, or reorder them.
-- `cards` belongs to a column and has a title, details, and position within that column. Deleting a card is a hard delete.
+- `users` has a unique lowercase username, a display name, a scrypt password hash, and an administrator flag.
+- `sessions` holds the SHA-256 hash of each session token, and when it expires. The token itself is only in the user's cookie.
+- `boards` belongs to one owner, who can have many.
+- `board_members` gives other users the `editor` or `viewer` role on a board. The owner is not listed here.
+- `columns` belongs to a board and has an ordered position. Cards in a column with `is_done` count as finished.
+- `cards` belongs to a column and has a position within it, a title, details, priority, due date and assignee.
+- `labels` belongs to a board, and `card_labels` connects them to cards.
+- `checklist_items` and `comments` belong to a card.
+- `activity` records changes to a board as text, so entries stay readable after the card or column is gone.
 
-Foreign keys use `ON DELETE CASCADE`. SQLite connections must enable foreign-key enforcement. `position` values start at zero and remain contiguous after a move; writes that change order run in a transaction.
+Deleting a user deletes the boards they own. On other boards their comments and activity stay without an author, and their cards become unassigned. Removing a member from a board also unassigns their cards there. All deletes are hard deletes.
 
-The schema is specified in [kanban-schema.json](./kanban-schema.json).
+Foreign keys use `ON DELETE CASCADE` or `SET NULL`. SQLite connections must enable foreign-key enforcement. `position` values start at zero and remain contiguous; writes that change order run in a transaction. Dates are `YYYY-MM-DD` text, and timestamps are UTC ISO 8601 text.
 
 ## Initial setup
 
-When the database is empty, create the hardcoded `user`, one board, and the five existing demo columns. Seed the current frontend demo cards once during this initial setup. Do not reseed or reset board data on later starts.
-
-## Identity and ownership
-
-The MVP UI sends the username in `X-User`. The API can resolve that username to a user row and scope board operations through `boards.user_id`. This header is only an MVP-local identity convention, not secure authentication; a future authentication system should derive the user id from a server-validated session instead.
+An empty database gets the demo administrator `user` / `password`, with one board of demo cards. Later starts never seed again, even if that user is deleted. Other new users start with one empty board.
 
 ## Storage and migrations
 
-Use a SQLite file at `/data/kanban.sqlite3` in the container, backed by a named Docker volume so data survives container replacement. Local non-container development uses `backend/data/kanban.sqlite3` unless `PM_DATABASE_PATH` is set.
+The SQLite file is at `/data/kanban.sqlite3` in the container, backed by a named Docker volume. Local development uses `backend/data/kanban.sqlite3` unless `PM_DATABASE_PATH` is set.
 
-The schema version is tracked using SQLite `PRAGMA user_version`. The first startup creates the schema and sets the version to `1`. No migrations exist yet; future schema changes should use forward-only migrations that run transactionally. Tests use temporary database files.
+The schema version is tracked using `PRAGMA user_version`. Migrations are forward-only and run in one transaction at startup. An existing database is first copied to `kanban.sqlite3.v<version>.bak`; to go back to an older release, restore that copy.
+
+- Version 1: the MVP, with one board per user and no passwords.
+- Version 2: accounts, sharing and the richer cards. The MVP user keeps their board and gets the password they already used, `password`.

@@ -3,177 +3,160 @@ export const CARD_TITLE_MAX = 500;
 export const CARD_DETAILS_MAX = 5000;
 export const COLUMN_TITLE_MAX = 200;
 export const CHAT_MESSAGE_MAX = 5000;
+export const BOARD_TITLE_MAX = 100;
+export const NAME_MAX = 60;
+export const PASSWORD_MIN = 8;
+
+// Input pattern that rejects text made only of spaces.
+export const NOT_BLANK = ".*\\S.*";
+
+// Input attributes for choosing a username.
+export const USERNAME_RULES = {
+  pattern: "[a-zA-Z0-9_.\\-]{3,30}",
+  title: "3 to 30 letters, numbers, dots, dashes or underscores",
+};
+
+export const PRIORITIES = ["none", "low", "medium", "high"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
+export const LABEL_COLORS = ["yellow", "blue", "purple", "navy", "green", "red"] as const;
+export type LabelColor = (typeof LABEL_COLORS)[number];
 
 export type Card = {
   id: string;
   title: string;
   details: string;
+  priority: Priority;
+  dueDate: string | null;
+  assigneeId: string | null;
+  labelIds: string[];
+  commentCount: number;
+  checklistTotal: number;
+  checklistDone: number;
 };
 
 export type Column = {
   id: string;
   title: string;
+  isDone: boolean;
   cardIds: string[];
 };
 
+export type Label = { id: string; name: string; color: LabelColor };
+
+export type Role = "owner" | "editor" | "viewer";
+
+export type Member = {
+  id: string;
+  username: string;
+  displayName: string;
+  role: Role;
+};
+
 export type BoardData = {
+  id: string;
+  title: string;
+  description: string;
+  role: Role;
   columns: Column[];
   cards: Record<string, Card>;
+  labels: Label[];
+  members: Member[];
 };
 
-const ensurePrefix = (value: string | number, prefix: string) => {
-  const stringValue = String(value);
-  return stringValue.startsWith(prefix) ? stringValue : `${prefix}${stringValue}`;
+export type CardFilter = {
+  text: string;
+  assignee: string; // A member id, "none" for unassigned, or "" for any.
+  label: string;
+  priority: string;
+  due: "" | "overdue" | "week";
 };
 
-export const toColumnId = (value: string | number) => ensurePrefix(value, "col-");
-export const toCardId = (value: string | number) => ensurePrefix(value, "card-");
+export const EMPTY_FILTER: CardFilter = {
+  text: "",
+  assignee: "",
+  label: "",
+  priority: "",
+  due: "",
+};
+
+// Due dates are plain YYYY-MM-DD strings in the user's own time zone, which sort
+// and compare correctly as text.
+const toDateString = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+
+export const daysFromToday = (days: number) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return toDateString(date);
+};
+
+export const isOverdue = (dueDate: string | null) =>
+  dueDate !== null && dueDate < daysFromToday(0);
+
+export const formatDate = (dueDate: string) =>
+  new Date(`${dueDate}T00:00`).toLocaleDateString(undefined, { dateStyle: "medium" });
+
+const matchesDue = (dueDate: string | null, due: CardFilter["due"]) => {
+  if (!due) {
+    return true;
+  }
+  if (dueDate === null) {
+    return false;
+  }
+  if (due === "overdue") {
+    return isOverdue(dueDate);
+  }
+  return dueDate >= daysFromToday(0) && dueDate <= daysFromToday(7);
+};
+
+export const matchesFilter = (card: Card, isDone: boolean, filter: CardFilter) => {
+  const text = filter.text.trim().toLowerCase();
+  return (
+    (!text || `${card.title}\n${card.details}`.toLowerCase().includes(text)) &&
+    (!filter.assignee || (card.assigneeId ?? "none") === filter.assignee) &&
+    (!filter.label || card.labelIds.includes(filter.label)) &&
+    (!filter.priority || card.priority === filter.priority) &&
+    // Finished cards are never due.
+    (!filter.due || !isDone) &&
+    matchesDue(card.dueDate, filter.due)
+  );
+};
+
+export const toColumnId = (id: string) => `col-${id}`;
+export const toCardId = (id: string) => `card-${id}`;
 export const fromColumnId = (value: string) => value.replace(/^col-/, "");
 export const fromCardId = (value: string) => value.replace(/^card-/, "");
 
-export const initialData: BoardData = {
-  columns: [
-    { id: "col-backlog", title: "Backlog", cardIds: ["card-1", "card-2"] },
-    { id: "col-discovery", title: "Discovery", cardIds: ["card-3"] },
-    {
-      id: "col-progress",
-      title: "In Progress",
-      cardIds: ["card-4", "card-5"],
-    },
-    { id: "col-review", title: "Review", cardIds: ["card-6"] },
-    { id: "col-done", title: "Done", cardIds: ["card-7", "card-8"] },
-  ],
-  cards: {
-    "card-1": {
-      id: "card-1",
-      title: "Align roadmap themes",
-      details: "Draft quarterly themes with impact statements and metrics.",
-    },
-    "card-2": {
-      id: "card-2",
-      title: "Gather customer signals",
-      details: "Review support tags, sales notes, and churn feedback.",
-    },
-    "card-3": {
-      id: "card-3",
-      title: "Prototype analytics view",
-      details: "Sketch initial dashboard layout and key drill-downs.",
-    },
-    "card-4": {
-      id: "card-4",
-      title: "Refine status language",
-      details: "Standardize column labels and tone across the board.",
-    },
-    "card-5": {
-      id: "card-5",
-      title: "Design card layout",
-      details: "Add hierarchy and spacing for scanning dense lists.",
-    },
-    "card-6": {
-      id: "card-6",
-      title: "QA micro-interactions",
-      details: "Verify hover, focus, and loading states.",
-    },
-    "card-7": {
-      id: "card-7",
-      title: "Ship marketing page",
-      details: "Final copy approved and asset pack delivered.",
-    },
-    "card-8": {
-      id: "card-8",
-      title: "Close onboarding sprint",
-      details: "Document release notes and share internally.",
-    },
-  },
-};
-
-const isColumnId = (columns: Column[], id: string) =>
-  columns.some((column) => column.id === id);
-
-const findColumnId = (columns: Column[], id: string) => {
-  if (isColumnId(columns, id)) {
-    return id;
-  }
-  return columns.find((column) => column.cardIds.includes(id))?.id;
-};
-
+// Moves a card to the position of the card it is dropped on, or to the end of the
+// column it is dropped on.
 export const moveCard = (
   columns: Column[],
   activeId: string,
   overId: string
 ): Column[] => {
-  const activeColumnId = findColumnId(columns, activeId);
-  const overColumnId = findColumnId(columns, overId);
-
-  if (!activeColumnId || !overColumnId) {
+  const target = columns.find(
+    (column) => column.id === overId || column.cardIds.includes(overId)
+  );
+  if (activeId === overId || !target || !findCardLocation(columns, activeId)) {
     return columns;
   }
 
-  const activeColumn = columns.find((column) => column.id === activeColumnId);
-  const overColumn = columns.find((column) => column.id === overColumnId);
-
-  if (!activeColumn || !overColumn) {
-    return columns;
-  }
-
-  const isOverColumn = isColumnId(columns, overId);
-
-  if (activeColumnId === overColumnId) {
-    if (isOverColumn) {
-      const nextCardIds = activeColumn.cardIds.filter(
-        (cardId) => cardId !== activeId
-      );
-      nextCardIds.push(activeId);
-      return columns.map((column) =>
-        column.id === activeColumnId
-          ? { ...column, cardIds: nextCardIds }
-          : column
-      );
-    }
-
-    const oldIndex = activeColumn.cardIds.indexOf(activeId);
-    const newIndex = activeColumn.cardIds.indexOf(overId);
-
-    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) {
-      return columns;
-    }
-
-    const nextCardIds = [...activeColumn.cardIds];
-    nextCardIds.splice(oldIndex, 1);
-    nextCardIds.splice(newIndex, 0, activeId);
-
-    return columns.map((column) =>
-      column.id === activeColumnId
-        ? { ...column, cardIds: nextCardIds }
-        : column
-    );
-  }
-
-  const activeIndex = activeColumn.cardIds.indexOf(activeId);
-  if (activeIndex === -1) {
-    return columns;
-  }
-
-  const nextActiveCardIds = [...activeColumn.cardIds];
-  nextActiveCardIds.splice(activeIndex, 1);
-
-  const nextOverCardIds = [...overColumn.cardIds];
-  if (isOverColumn) {
-    nextOverCardIds.push(activeId);
-  } else {
-    const overIndex = overColumn.cardIds.indexOf(overId);
-    const insertIndex = overIndex === -1 ? nextOverCardIds.length : overIndex;
-    nextOverCardIds.splice(insertIndex, 0, activeId);
-  }
+  // Taken before the card is removed, so a card dragged down its own column lands
+  // after the card it is dropped on.
+  const overIndex = target.cardIds.indexOf(overId);
 
   return columns.map((column) => {
-    if (column.id === activeColumnId) {
-      return { ...column, cardIds: nextActiveCardIds };
+    if (column !== target && !column.cardIds.includes(activeId)) {
+      return column;
     }
-    if (column.id === overColumnId) {
-      return { ...column, cardIds: nextOverCardIds };
+    const cardIds = column.cardIds.filter((cardId) => cardId !== activeId);
+    if (column === target) {
+      cardIds.splice(overIndex === -1 ? cardIds.length : overIndex, 0, activeId);
     }
-    return column;
+    return { ...column, cardIds };
   });
 };
 

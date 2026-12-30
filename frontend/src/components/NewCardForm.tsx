@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Plus } from "lucide-react";
 import { CARD_DETAILS_MAX, CARD_TITLE_MAX } from "@/lib/kanban";
 
 const initialFormState = { title: "", details: "" };
@@ -12,6 +13,11 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
   const [formState, setFormState] = useState(initialFormState);
   const [isSaving, setIsSaving] = useState(false);
 
+  const close = () => {
+    setFormState(initialFormState);
+    setIsOpen(false);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!formState.title.trim()) {
@@ -21,13 +27,12 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
     const saved = await onAdd(formState.title.trim(), formState.details.trim());
     setIsSaving(false);
     if (saved) {
-      setFormState(initialFormState);
-      setIsOpen(false);
+      close();
     }
   };
 
   return (
-    <div className="mt-4">
+    <div className="mt-3">
       {isOpen ? (
         <form onSubmit={handleSubmit} className="space-y-3">
           <input
@@ -56,17 +61,14 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-full bg-[var(--secondary-purple)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-full bg-[var(--secondary-purple)] px-3 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
             >
               Add card
             </button>
             <button
               type="button"
-              onClick={() => {
-                setIsOpen(false);
-                setFormState(initialFormState);
-              }}
-              className="rounded-full border border-[var(--stroke)] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
+              onClick={close}
+              className="rounded-full border border-[var(--stroke)] px-3 py-2 text-xs font-semibold text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
             >
               Cancel
             </button>
@@ -76,8 +78,9 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="w-full rounded-full border border-dashed border-[var(--stroke)] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--primary-blue)] transition hover:border-[var(--primary-blue)]"
+          className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-[var(--primary-blue)] transition hover:bg-white"
         >
+          <Plus size={16} aria-hidden />
           Add a card
         </button>
       )}
