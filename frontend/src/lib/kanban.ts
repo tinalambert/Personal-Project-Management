@@ -7,6 +7,12 @@ export const BOARD_TITLE_MAX = 100;
 export const NAME_MAX = 60;
 export const PASSWORD_MIN = 8;
 
+// Input attributes for choosing a username.
+export const USERNAME_RULES = {
+  pattern: "[a-zA-Z0-9_.\\-]{3,30}",
+  title: "3 to 30 letters, numbers, dots, dashes or underscores",
+};
+
 export const PRIORITIES = ["none", "low", "medium", "high"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
@@ -90,6 +96,19 @@ export const isOverdue = (dueDate: string | null) =>
 export const formatDate = (dueDate: string) =>
   new Date(`${dueDate}T00:00`).toLocaleDateString(undefined, { dateStyle: "medium" });
 
+const matchesDue = (dueDate: string | null, due: CardFilter["due"]) => {
+  if (!due) {
+    return true;
+  }
+  if (dueDate === null) {
+    return false;
+  }
+  if (due === "overdue") {
+    return isOverdue(dueDate);
+  }
+  return dueDate >= daysFromToday(0) && dueDate <= daysFromToday(7);
+};
+
 export const matchesFilter = (card: Card, isDone: boolean, filter: CardFilter) => {
   const text = filter.text.trim().toLowerCase();
   return (
@@ -97,112 +116,44 @@ export const matchesFilter = (card: Card, isDone: boolean, filter: CardFilter) =
     (!filter.assignee || (card.assigneeId ?? "none") === filter.assignee) &&
     (!filter.label || card.labelIds.includes(filter.label)) &&
     (!filter.priority || card.priority === filter.priority) &&
-    (!filter.due ||
-      (!isDone &&
-        card.dueDate !== null &&
-        (filter.due === "overdue"
-          ? isOverdue(card.dueDate)
-          : card.dueDate >= daysFromToday(0) && card.dueDate <= daysFromToday(7))))
+    // Finished cards are never due.
+    (!filter.due || !isDone) &&
+    matchesDue(card.dueDate, filter.due)
   );
 };
 
-const ensurePrefix = (value: string | number, prefix: string) => {
-  const stringValue = String(value);
-  return stringValue.startsWith(prefix) ? stringValue : `${prefix}${stringValue}`;
-};
-
-export const toColumnId = (value: string | number) => ensurePrefix(value, "col-");
-export const toCardId = (value: string | number) => ensurePrefix(value, "card-");
+export const toColumnId = (id: string) => `col-${id}`;
+export const toCardId = (id: string) => `card-${id}`;
 export const fromColumnId = (value: string) => value.replace(/^col-/, "");
 export const fromCardId = (value: string) => value.replace(/^card-/, "");
 
-const isColumnId = (columns: Column[], id: string) =>
-  columns.some((column) => column.id === id);
-
-const findColumnId = (columns: Column[], id: string) => {
-  if (isColumnId(columns, id)) {
-    return id;
-  }
-  return columns.find((column) => column.cardIds.includes(id))?.id;
-};
-
+// Moves a card to the position of the card it is dropped on, or to the end of the
+// column it is dropped on.
 export const moveCard = (
   columns: Column[],
   activeId: string,
   overId: string
 ): Column[] => {
-  const activeColumnId = findColumnId(columns, activeId);
-  const overColumnId = findColumnId(columns, overId);
-
-  if (!activeColumnId || !overColumnId) {
+  const target = columns.find(
+    (column) => column.id === overId || column.cardIds.includes(overId)
+  );
+  if (activeId === overId || !target || !findCardLocation(columns, activeId)) {
     return columns;
   }
 
-  const activeColumn = columns.find((column) => column.id === activeColumnId);
-  const overColumn = columns.find((column) => column.id === overColumnId);
-
-  if (!activeColumn || !overColumn) {
-    return columns;
-  }
-
-  const isOverColumn = isColumnId(columns, overId);
-
-  if (activeColumnId === overColumnId) {
-    if (isOverColumn) {
-      const nextCardIds = activeColumn.cardIds.filter(
-        (cardId) => cardId !== activeId
-      );
-      nextCardIds.push(activeId);
-      return columns.map((column) =>
-        column.id === activeColumnId
-          ? { ...column, cardIds: nextCardIds }
-          : column
-      );
-    }
-
-    const oldIndex = activeColumn.cardIds.indexOf(activeId);
-    const newIndex = activeColumn.cardIds.indexOf(overId);
-
-    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) {
-      return columns;
-    }
-
-    const nextCardIds = [...activeColumn.cardIds];
-    nextCardIds.splice(oldIndex, 1);
-    nextCardIds.splice(newIndex, 0, activeId);
-
-    return columns.map((column) =>
-      column.id === activeColumnId
-        ? { ...column, cardIds: nextCardIds }
-        : column
-    );
-  }
-
-  const activeIndex = activeColumn.cardIds.indexOf(activeId);
-  if (activeIndex === -1) {
-    return columns;
-  }
-
-  const nextActiveCardIds = [...activeColumn.cardIds];
-  nextActiveCardIds.splice(activeIndex, 1);
-
-  const nextOverCardIds = [...overColumn.cardIds];
-  if (isOverColumn) {
-    nextOverCardIds.push(activeId);
-  } else {
-    const overIndex = overColumn.cardIds.indexOf(overId);
-    const insertIndex = overIndex === -1 ? nextOverCardIds.length : overIndex;
-    nextOverCardIds.splice(insertIndex, 0, activeId);
-  }
+  // Taken before the card is removed, so a card dragged down its own column lands
+  // after the card it is dropped on.
+  const overIndex = target.cardIds.indexOf(overId);
 
   return columns.map((column) => {
-    if (column.id === activeColumnId) {
-      return { ...column, cardIds: nextActiveCardIds };
+    if (column !== target && !column.cardIds.includes(activeId)) {
+      return column;
     }
-    if (column.id === overColumnId) {
-      return { ...column, cardIds: nextOverCardIds };
+    const cardIds = column.cardIds.filter((cardId) => cardId !== activeId);
+    if (column === target) {
+      cardIds.splice(overIndex === -1 ? cardIds.length : overIndex, 0, activeId);
     }
-    return column;
+    return { ...column, cardIds };
   });
 };
 

@@ -1,9 +1,10 @@
 import sqlite3
+from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, HTTPException, Response
 
-from backend.app.auth import SESSION_COOKIE, current_user, end_sessions, start_session
-from backend.app.database import get_db, write_transaction
+from backend.app.auth import SESSION_COOKIE, CurrentUser, end_sessions, start_session
+from backend.app.database import Database, write_transaction
 from backend.app.models import (
     AccountDeletion,
     Login,
@@ -27,7 +28,7 @@ router = APIRouter(prefix="/api/auth")
 def register(
     payload: Registration,
     response: Response,
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: Database,
 ) -> dict:
     password_hash = hash_password(payload.password)
     with write_transaction(connection):
@@ -42,7 +43,7 @@ def register(
 def login(
     payload: Login,
     response: Response,
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: Database,
 ) -> dict:
     user = connection.execute(
         "SELECT * FROM users WHERE username = ?", (payload.username.strip().lower(),)
@@ -57,8 +58,8 @@ def login(
 @router.post("/logout", status_code=204)
 def logout(
     response: Response,
-    pm_session: str = Cookie(default=""),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: Database,
+    pm_session: Annotated[str, Cookie()] = "",
 ) -> None:
     with write_transaction(connection):
         connection.execute(
@@ -68,15 +69,15 @@ def logout(
 
 
 @router.get("/me")
-def me(user: sqlite3.Row = Depends(current_user)) -> dict:
+def me(user: CurrentUser) -> dict:
     return user_payload(user)
 
 
 @router.patch("/me")
 def update_profile(
     payload: ProfileUpdate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> dict:
     with write_transaction(connection):
         connection.execute(
@@ -95,8 +96,8 @@ def require_password(user: sqlite3.Row, password: str) -> None:
 def change_password(
     payload: PasswordChange,
     response: Response,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     require_password(user, payload.current_password)
     password_hash = hash_password(payload.new_password)
@@ -111,8 +112,8 @@ def change_password(
 def delete_account(
     payload: AccountDeletion,
     response: Response,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     require_password(user, payload.password)
     with write_transaction(connection):

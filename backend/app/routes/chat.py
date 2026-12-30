@@ -1,17 +1,16 @@
 import json
-import sqlite3
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
 
 from backend.app.access import board_access
 from backend.app.ai import request_openrouter
 from backend.app.ai_actions import apply_chat_actions
-from backend.app.auth import current_user
+from backend.app.auth import CurrentUser
 from backend.app.boards import fetch_board_payload
-from backend.app.database import get_db, write_transaction
+from backend.app.database import Database, write_transaction
 from backend.app.models import MAX_ACTIONS, ChatRequest, Id, StructuredChatOutput
 
 router = APIRouter()
@@ -39,89 +38,59 @@ CARD_FIELDS = {
     "label_ids": {"type": ["array", "null"], "items": {"type": "integer"}},
 }
 
+
+def _strict_object(properties: dict) -> dict:
+    """An object schema in strict mode, where every property is required."""
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": list(properties),
+        "properties": properties,
+    }
+
+
+ACTION_SCHEMAS = [
+    _strict_object(
+        {
+            "type": {"const": "create_card"},
+            "column_id": {"type": "integer"},
+            "title": {"type": "string"},
+            "details": {"type": "string"},
+            **CARD_FIELDS,
+            "position": {"type": ["integer", "null"]},
+        }
+    ),
+    _strict_object(
+        {
+            "type": {"const": "update_card"},
+            "card_id": {"type": "integer"},
+            "title": {"type": ["string", "null"]},
+            "details": {"type": ["string", "null"]},
+            **CARD_FIELDS,
+        }
+    ),
+    _strict_object(
+        {
+            "type": {"const": "move_card"},
+            "card_id": {"type": "integer"},
+            "column_id": {"type": "integer"},
+            "position": {"type": ["integer", "null"]},
+        }
+    ),
+    _strict_object({"type": {"const": "delete_card"}, "card_id": {"type": "integer"}}),
+]
+
 STRUCTURED_RESPONSE_FORMAT = {
     "type": "json_schema",
     "json_schema": {
         "name": "kanban_board_update",
         "strict": True,
-        "schema": {
-            "type": "object",
-            "additionalProperties": False,
-            "required": ["reply", "actions"],
-            "properties": {
+        "schema": _strict_object(
+            {
                 "reply": {"type": "string"},
-                "actions": {
-                    "type": "array",
-                    "items": {
-                        "oneOf": [
-                            {
-                                "type": "object",
-                                "additionalProperties": False,
-                                "required": [
-                                    "type",
-                                    "column_id",
-                                    "title",
-                                    "details",
-                                    *CARD_FIELDS,
-                                    "position",
-                                ],
-                                "properties": {
-                                    "type": {"const": "create_card"},
-                                    "column_id": {"type": "integer"},
-                                    "title": {"type": "string"},
-                                    "details": {"type": "string"},
-                                    **CARD_FIELDS,
-                                    "position": {"type": ["integer", "null"]},
-                                },
-                            },
-                            {
-                                "type": "object",
-                                "additionalProperties": False,
-                                "required": [
-                                    "type",
-                                    "card_id",
-                                    "title",
-                                    "details",
-                                    *CARD_FIELDS,
-                                ],
-                                "properties": {
-                                    "type": {"const": "update_card"},
-                                    "card_id": {"type": "integer"},
-                                    "title": {"type": ["string", "null"]},
-                                    "details": {"type": ["string", "null"]},
-                                    **CARD_FIELDS,
-                                },
-                            },
-                            {
-                                "type": "object",
-                                "additionalProperties": False,
-                                "required": [
-                                    "type",
-                                    "card_id",
-                                    "column_id",
-                                    "position",
-                                ],
-                                "properties": {
-                                    "type": {"const": "move_card"},
-                                    "card_id": {"type": "integer"},
-                                    "column_id": {"type": "integer"},
-                                    "position": {"type": ["integer", "null"]},
-                                },
-                            },
-                            {
-                                "type": "object",
-                                "additionalProperties": False,
-                                "required": ["type", "card_id"],
-                                "properties": {
-                                    "type": {"const": "delete_card"},
-                                    "card_id": {"type": "integer"},
-                                },
-                            },
-                        ]
-                    },
-                },
-            },
-        },
+                "actions": {"type": "array", "items": {"oneOf": ACTION_SCHEMAS}},
+            }
+        ),
     },
 }
 
@@ -130,8 +99,8 @@ STRUCTURED_RESPONSE_FORMAT = {
 async def chat(
     board_id: Id,
     payload: ChatRequest,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> dict:
     # SQLite calls block, so they run outside the event loop.
     def load_board() -> dict:

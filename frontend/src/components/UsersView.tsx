@@ -1,8 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { createUser, deleteUser, fetchUsers, updateUser, type User } from "@/lib/api";
 import { useAction, useLoad } from "@/lib/hooks";
-import { PASSWORD_MIN } from "@/lib/kanban";
-import { errorText, heading, input, panel, primaryButton, secondaryButton } from "@/lib/ui";
+import { PASSWORD_MIN, USERNAME_RULES } from "@/lib/kanban";
+import {
+  errorText,
+  heading,
+  input,
+  pageHeading,
+  panel,
+  primaryButton,
+  secondaryButton,
+} from "@/lib/ui";
 
 export const UsersView = ({ currentUserId }: { currentUserId: string }) => {
   const { data: users, error: loadError, reload } = useLoad(
@@ -48,9 +56,74 @@ export const UsersView = ({ currentUserId }: { currentUserId: string }) => {
     }
   };
 
+  const renderControls = (user: User) => {
+    // Administrators manage their own account on the account page.
+    if (user.id === currentUserId) {
+      return <span className="text-xs font-semibold text-[var(--gray-text)]">You</span>;
+    }
+    if (user.id === resettingId) {
+      return (
+        <form
+          onSubmit={(event) => void handleReset(event, user)}
+          className="flex flex-wrap gap-2"
+        >
+          <input
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            aria-label={`New password for ${user.username}`}
+            placeholder="New password"
+            minLength={PASSWORD_MIN}
+            className={input}
+            required
+          />
+          <button type="submit" disabled={isBusy} className={primaryButton}>
+            Set password
+          </button>
+          <button
+            type="button"
+            onClick={() => setResettingId(null)}
+            className={secondaryButton}
+          >
+            Cancel
+          </button>
+        </form>
+      );
+    }
+    return (
+      <>
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() =>
+            void change(() => updateUser(user.id, { is_admin: !user.isAdmin }))
+          }
+          className={secondaryButton}
+        >
+          {user.isAdmin ? "Remove administrator" : "Make administrator"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setResettingId(user.id)}
+          className={secondaryButton}
+        >
+          Reset password
+        </button>
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => handleDelete(user)}
+          className={secondaryButton}
+        >
+          Delete
+        </button>
+      </>
+    );
+  };
+
   return (
     <>
-      <h1 className="font-display text-xl font-semibold text-[var(--navy-dark)]">Users</h1>
+      <h1 className={pageHeading}>Users</h1>
       {loadError || error ? (
         <p role="alert" className={errorText}>
           {loadError ?? error}
@@ -70,64 +143,7 @@ export const UsersView = ({ currentUserId }: { currentUserId: string }) => {
                 {user.isAdmin ? ", administrator" : ""}
               </span>
             </p>
-            {/* Administrators manage their own account on the account page. */}
-            {user.id === currentUserId ? (
-              <span className="text-xs font-semibold text-[var(--gray-text)]">You</span>
-            ) : resettingId === user.id ? (
-              <form
-                onSubmit={(event) => void handleReset(event, user)}
-                className="flex flex-wrap gap-2"
-              >
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  aria-label={`New password for ${user.username}`}
-                  placeholder="New password"
-                  minLength={PASSWORD_MIN}
-                  className={input}
-                  required
-                />
-                <button type="submit" disabled={isBusy} className={primaryButton}>
-                  Set password
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setResettingId(null)}
-                  className={secondaryButton}
-                >
-                  Cancel
-                </button>
-              </form>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() =>
-                    void change(() => updateUser(user.id, { is_admin: !user.isAdmin }))
-                  }
-                  className={secondaryButton}
-                >
-                  {user.isAdmin ? "Remove administrator" : "Make administrator"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setResettingId(user.id)}
-                  className={secondaryButton}
-                >
-                  Reset password
-                </button>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => handleDelete(user)}
-                  className={secondaryButton}
-                >
-                  Delete
-                </button>
-              </>
-            )}
+            {renderControls(user)}
           </li>
         ))}
       </ul>
@@ -141,8 +157,7 @@ export const UsersView = ({ currentUserId }: { currentUserId: string }) => {
           aria-label="Username"
           placeholder="Username"
           autoComplete="off"
-          pattern="[a-zA-Z0-9_.\-]{3,30}"
-          title="3 to 30 letters, numbers, dots, dashes or underscores"
+          {...USERNAME_RULES}
           className={`${input} flex-1 basis-40`}
           required
         />

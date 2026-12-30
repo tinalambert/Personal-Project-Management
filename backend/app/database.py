@@ -3,6 +3,9 @@ import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Annotated
+
+from fastapi import Depends
 
 from backend.app.boards import create_board
 from backend.app.migrations import DEFAULT_PASSWORD, DEFAULT_USERNAME, MIGRATIONS
@@ -34,7 +37,7 @@ def get_database_path() -> Path:
     configured_path = os.getenv("PM_DATABASE_PATH")
     if configured_path:
         return Path(configured_path)
-    return Path(__file__).resolve().parents[2] / "backend" / "data" / "kanban.sqlite3"
+    return Path(__file__).resolve().parents[1] / "data" / "kanban.sqlite3"
 
 
 def connect_db() -> sqlite3.Connection:
@@ -56,6 +59,9 @@ def get_db() -> Generator[sqlite3.Connection, None, None]:
         yield connection
     finally:
         connection.close()
+
+
+Database = Annotated[sqlite3.Connection, Depends(get_db)]
 
 
 @contextmanager

@@ -16,8 +16,6 @@ ColumnTitle = Annotated[
 ChatMessage = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)
 ]
-
-
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)
 ]

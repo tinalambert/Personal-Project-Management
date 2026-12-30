@@ -38,13 +38,10 @@ class BoardAccess:
     role: str
 
 
-def board_access(
-    connection: sqlite3.Connection,
-    user_id: int,
-    board_id: int,
-    minimum_role: str,
-    item: str = "Board",
-) -> BoardAccess:
+def board_role(
+    connection: sqlite3.Connection, user_id: int, board_id: int
+) -> str | None:
+    """The user's role on a board, or None if they are not on it."""
     row = connection.execute(
         """
         SELECT 'owner' AS role FROM boards WHERE id = :board AND owner_id = :user
@@ -53,14 +50,25 @@ def board_access(
         """,
         {"board": board_id, "user": user_id},
     ).fetchone()
+    return row["role"] if row else None
+
+
+def board_access(
+    connection: sqlite3.Connection,
+    user_id: int,
+    board_id: int,
+    minimum_role: str,
+    item: str = "Board",
+) -> BoardAccess:
+    role = board_role(connection, user_id, board_id)
     # Without access, the board looks the same as one that does not exist.
-    if row is None:
+    if role is None:
         raise HTTPException(status_code=404, detail=f"{item} not found.")
-    if ROLES.index(row["role"]) < ROLES.index(minimum_role):
+    if ROLES.index(role) < ROLES.index(minimum_role):
         raise HTTPException(
             status_code=403, detail="You do not have permission to do this."
         )
-    return BoardAccess(board_id, user_id, row["role"])
+    return BoardAccess(board_id, user_id, role)
 
 
 def item_access(

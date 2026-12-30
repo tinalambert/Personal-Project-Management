@@ -12,6 +12,7 @@ export const input =
 export const fieldLabel = "flex flex-col gap-1.5 text-xs font-semibold text-[var(--gray-text)]";
 export const panel =
   "rounded-2xl border border-[var(--stroke)] bg-white p-5 shadow-[0_2px_6px_rgba(3,33,71,0.06)]";
+export const pageHeading = "font-display text-xl font-semibold text-[var(--navy-dark)]";
 export const heading = "font-display text-base font-semibold text-[var(--navy-dark)]";
 export const errorText = "text-sm font-semibold text-[var(--secondary-purple)]";
 

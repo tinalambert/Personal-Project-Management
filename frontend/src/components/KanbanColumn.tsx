@@ -35,12 +35,19 @@ export const KanbanColumn = ({
 }: KanbanColumnProps) => {
   const canEdit = board.role !== "viewer";
   const { over } = useDndContext();
-  const { setNodeRef, isOver } = useDroppable({
+  const { setNodeRef } = useDroppable({
     id: `column-${column.id}`,
     data: { columnId: column.id },
   });
-  const overColumnId = over?.data?.current?.columnId as string | undefined;
-  const isColumnOver = isOver || overColumnId === column.id;
+  // Also true over one of the column's cards.
+  const isColumnOver = over?.data.current?.columnId === column.id;
+
+  let emptyText = "No cards";
+  if (column.cardIds.length > 0) {
+    emptyText = "No matching cards";
+  } else if (canEdit) {
+    emptyText = "Drop a card here";
+  }
 
   return (
     <section
@@ -114,11 +121,7 @@ export const KanbanColumn = ({
         </SortableContext>
         {cards.length === 0 && (
           <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--stroke)] px-3 py-6 text-center text-xs font-semibold text-[var(--gray-text)]">
-            {column.cardIds.length > 0
-              ? "No matching cards"
-              : canEdit
-                ? "Drop a card here"
-                : "No cards"}
+            {emptyText}
           </div>
         )}
       </div>

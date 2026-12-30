@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Backdrop } from "@/components/Backdrop";
 import { login, register, type User } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
-import { NAME_MAX, PASSWORD_MIN } from "@/lib/kanban";
+import { NAME_MAX, PASSWORD_MIN, USERNAME_RULES } from "@/lib/kanban";
 import { errorText, fieldLabel, input, primaryButton } from "@/lib/ui";
 
 type AuthFormProps = { onSignedIn: (user: User) => void };
@@ -50,10 +50,7 @@ export const AuthForm = ({ onSignedIn }: AuthFormProps) => {
                 autoComplete="username"
                 autoCapitalize="none"
                 className={input}
-                {...(isRegistering && {
-                  pattern: "[a-zA-Z0-9_.\\-]{3,30}",
-                  title: "3 to 30 letters, numbers, dots, dashes or underscores",
-                })}
+                {...(isRegistering && USERNAME_RULES)}
                 required
               />
             </label>

@@ -1,11 +1,9 @@
-import sqlite3
-
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 
 from backend.app import boards
-from backend.app.access import board_access, item_access, log_activity
-from backend.app.auth import current_user
-from backend.app.database import get_db, write_transaction
+from backend.app.access import board_access, board_role, item_access, log_activity
+from backend.app.auth import CurrentUser
+from backend.app.database import Database, write_transaction
 from backend.app.models import (
     BoardCreate,
     BoardUpdate,
@@ -24,8 +22,8 @@ router = APIRouter(prefix="/api")
 
 @router.get("/boards")
 def list_boards(
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> list[dict]:
     return boards.fetch_boards(connection, user["id"])
 
@@ -33,8 +31,8 @@ def list_boards(
 @router.post("/boards", status_code=201)
 def create_board(
     payload: BoardCreate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> dict[str, str]:
     with write_transaction(connection):
         board_id = boards.create_board(
@@ -46,8 +44,8 @@ def create_board(
 @router.get("/boards/{board_id}")
 def fetch_board(
     board_id: Id,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> dict:
     access = board_access(connection, user["id"], board_id, "viewer")
     return boards.fetch_board_payload(connection, board_id, access.role)
@@ -57,8 +55,8 @@ def fetch_board(
 def update_board(
     board_id: Id,
     payload: BoardUpdate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         access = board_access(connection, user["id"], board_id, "owner")
@@ -76,8 +74,8 @@ def update_board(
 @router.delete("/boards/{board_id}", status_code=204)
 def delete_board(
     board_id: Id,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         board_access(connection, user["id"], board_id, "owner")
@@ -87,8 +85,8 @@ def delete_board(
 @router.get("/boards/{board_id}/activity")
 def list_activity(
     board_id: Id,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> list[dict]:
     board_access(connection, user["id"], board_id, "viewer")
     rows = connection.execute(
@@ -116,8 +114,8 @@ def list_activity(
 def add_member(
     board_id: Id,
     payload: MemberAdd,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         access = board_access(connection, user["id"], board_id, "owner")
@@ -127,11 +125,7 @@ def add_member(
         ).fetchone()
         if member is None:
             raise HTTPException(status_code=404, detail="User not found.")
-        already_member = connection.execute(
-            "SELECT 1 FROM board_members WHERE board_id = ? AND user_id = ?",
-            (board_id, member["id"]),
-        ).fetchone()
-        if already_member or member["id"] == access.user_id:
+        if board_role(connection, member["id"], board_id) is not None:
             raise HTTPException(
                 status_code=409, detail="That user is already on this board."
             )
@@ -149,8 +143,8 @@ def update_member(
     board_id: Id,
     member_id: Id,
     payload: MemberUpdate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         access = board_access(connection, user["id"], board_id, "owner")
@@ -169,8 +163,8 @@ def update_member(
 def remove_member(
     board_id: Id,
     member_id: Id,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         # Members may remove themselves.
@@ -202,8 +196,8 @@ def remove_member(
 def create_label(
     board_id: Id,
     payload: LabelCreate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> dict[str, str]:
     with write_transaction(connection):
         board_access(connection, user["id"], board_id, "editor")
@@ -222,8 +216,8 @@ def create_label(
 @router.delete("/labels/{label_id}", status_code=204)
 def delete_label(
     label_id: Id,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         item_access(connection, user["id"], "Label", label_id, "editor")
@@ -234,8 +228,8 @@ def delete_label(
 def create_column(
     board_id: Id,
     payload: ColumnCreate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> dict[str, str]:
     with write_transaction(connection):
         access = board_access(connection, user["id"], board_id, "editor")
@@ -251,8 +245,8 @@ def create_column(
 def update_column(
     column_id: Id,
     payload: ColumnUpdate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         access = item_access(connection, user["id"], "Column", column_id, "editor")
@@ -265,9 +259,7 @@ def update_column(
             (payload.title, payload.is_done, column_id),
         )
         if payload.position is not None:
-            place(
-                connection, "columns", access.board_id, column_id, payload.position
-            )
+            place(connection, "columns", access.board_id, column_id, payload.position)
         if payload.title is not None:
             log_activity(connection, access, f'renamed a column to "{payload.title}"')
 
@@ -275,8 +267,8 @@ def update_column(
 @router.delete("/columns/{column_id}", status_code=204)
 def delete_column(
     column_id: Id,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         access = item_access(connection, user["id"], "Column", column_id, "editor")

@@ -1,11 +1,9 @@
-import sqlite3
-
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 
 from backend.app import cards
 from backend.app.access import item_access, log_activity
-from backend.app.auth import current_user
-from backend.app.database import get_db, write_transaction
+from backend.app.auth import CurrentUser
+from backend.app.database import Database, write_transaction
 from backend.app.models import (
     CardCreate,
     CardUpdate,
@@ -22,8 +20,8 @@ LOCATION_FIELDS = {"column_id", "position"}
 
 @router.get("/tasks")
 def list_tasks(
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> list[dict]:
     """Unfinished cards assigned to the user, on every board."""
     rows = connection.execute(
@@ -56,8 +54,8 @@ def list_tasks(
 @router.post("/cards", status_code=201)
 def create_card(
     payload: CardCreate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> dict[str, str]:
     with write_transaction(connection):
         access = item_access(
@@ -76,8 +74,8 @@ def create_card(
 @router.get("/cards/{card_id}")
 def fetch_card_discussion(
     card_id: Id,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> dict:
     """The parts of a card that the board payload only counts."""
     item_access(connection, user["id"], "Card", card_id, "viewer")
@@ -117,8 +115,8 @@ def fetch_card_discussion(
 def update_card(
     card_id: Id,
     payload: CardUpdate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     fields = payload.model_dump(
         mode="json", exclude_unset=True, exclude=LOCATION_FIELDS
@@ -136,8 +134,8 @@ def update_card(
 @router.delete("/cards/{card_id}", status_code=204)
 def delete_card(
     card_id: Id,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         access = item_access(connection, user["id"], "Card", card_id, "editor")
@@ -148,8 +146,8 @@ def delete_card(
 def add_comment(
     card_id: Id,
     payload: CommentCreate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> dict[str, str]:
     with write_transaction(connection):
         access = item_access(connection, user["id"], "Card", card_id, "editor")
@@ -167,8 +165,8 @@ def add_comment(
 @router.delete("/comments/{comment_id}", status_code=204)
 def delete_comment(
     comment_id: Id,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         access = item_access(connection, user["id"], "Comment", comment_id, "editor")
@@ -186,8 +184,8 @@ def delete_comment(
 def add_checklist_item(
     card_id: Id,
     payload: ChecklistItemCreate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> dict[str, str]:
     with write_transaction(connection):
         item_access(connection, user["id"], "Card", card_id, "editor")
@@ -202,8 +200,8 @@ def add_checklist_item(
 def update_checklist_item(
     item_id: Id,
     payload: ChecklistItemUpdate,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         item_access(connection, user["id"], "Checklist item", item_id, "editor")
@@ -220,8 +218,8 @@ def update_checklist_item(
 @router.delete("/checklist/{item_id}", status_code=204)
 def delete_checklist_item(
     item_id: Id,
-    user: sqlite3.Row = Depends(current_user),
-    connection: sqlite3.Connection = Depends(get_db),
+    user: CurrentUser,
+    connection: Database,
 ) -> None:
     with write_transaction(connection):
         item_access(connection, user["id"], "Checklist item", item_id, "editor")

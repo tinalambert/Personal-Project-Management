@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { expect, PASSWORD, test } from "./fixtures";
+import { expect, PASSWORD, temporaryUsername, test } from "./fixtures";
 
 test("registers, signs out, signs in and deletes the account", async ({ page }) => {
-  const username = `e2e-${randomUUID().slice(0, 12)}`;
+  const username = temporaryUsername();
   await page.goto("/");
   await page.getByRole("button", { name: "Create an account" }).click();
   await page.getByLabel("Username").fill(username);
@@ -101,7 +100,7 @@ test("an administrator adds, promotes and deletes a user", async ({ page }) => {
   await page.goto("/#/users");
   await page.reload();
 
-  const username = `e2e-${randomUUID().slice(0, 12)}`;
+  const username = temporaryUsername();
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Add user" }).click();

@@ -13,6 +13,11 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
   const [formState, setFormState] = useState(initialFormState);
   const [isSaving, setIsSaving] = useState(false);
 
+  const close = () => {
+    setFormState(initialFormState);
+    setIsOpen(false);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!formState.title.trim()) {
@@ -22,8 +27,7 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
     const saved = await onAdd(formState.title.trim(), formState.details.trim());
     setIsSaving(false);
     if (saved) {
-      setFormState(initialFormState);
-      setIsOpen(false);
+      close();
     }
   };
 
@@ -63,10 +67,7 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setIsOpen(false);
-                setFormState(initialFormState);
-              }}
+              onClick={close}
               className="rounded-full border border-[var(--stroke)] px-3 py-2 text-xs font-semibold text-[var(--gray-text)] transition hover:text-[var(--navy-dark)]"
             >
               Cancel

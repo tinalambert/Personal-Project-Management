@@ -3,6 +3,8 @@ import { test as base, expect, type APIRequestContext } from "@playwright/test";
 
 export const PASSWORD = "e2e password";
 
+export const temporaryUsername = () => `e2e-${randomUUID().slice(0, 12)}`;
+
 type Board = {
   board: { id: string; title: string };
   columns: Array<{ id: string; title: string; cardIds: string[] }>;
@@ -52,7 +54,7 @@ export const test = base.extend<Fixtures>({
     const contexts: APIRequestContext[] = [];
     await provide(async () => {
       const api = await playwright.request.newContext({ baseURL });
-      const username = `e2e-${randomUUID().slice(0, 12)}`;
+      const username = temporaryUsername();
       const response = await api.post("/api/auth/register", {
         data: { username, password: PASSWORD },
       });

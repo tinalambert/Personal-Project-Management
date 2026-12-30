@@ -2,7 +2,12 @@ import sqlite3
 
 from fastapi import HTTPException
 
-from backend.app.access import BoardAccess, log_activity, require_on_board
+from backend.app.access import (
+    BoardAccess,
+    board_role,
+    log_activity,
+    require_on_board,
+)
 from backend.app.ordering import close_gaps, next_position, place
 
 # Card changes shared by the API and the AI. Call these functions inside
@@ -23,15 +28,7 @@ def _get_card(
 def _require_member(
     connection: sqlite3.Connection, access: BoardAccess, user_id: int
 ) -> None:
-    row = connection.execute(
-        """
-        SELECT 1 FROM boards WHERE id = :board AND owner_id = :user
-        UNION ALL
-        SELECT 1 FROM board_members WHERE board_id = :board AND user_id = :user
-        """,
-        {"board": access.board_id, "user": user_id},
-    ).fetchone()
-    if row is None:
+    if board_role(connection, user_id, access.board_id) is None:
         raise HTTPException(status_code=404, detail="Board member not found.")
 
 

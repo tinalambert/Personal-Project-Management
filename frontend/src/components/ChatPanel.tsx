@@ -1,9 +1,9 @@
-"use client";
-
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import clsx from "clsx";
 import { SendHorizontal } from "lucide-react";
 import type { ChatMessage } from "@/lib/api";
 import { CHAT_MESSAGE_MAX } from "@/lib/kanban";
+import { heading } from "@/lib/ui";
 
 type ChatPanelProps = {
   messages: ChatMessage[];
@@ -44,9 +44,7 @@ export const ChatPanel = ({
   return (
     <aside className="flex flex-col gap-3 rounded-2xl border border-[var(--stroke)] bg-white p-4">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="font-display text-base font-semibold text-[var(--navy-dark)]">
-          AI Assistant
-        </h2>
+        <h2 className={heading}>AI Assistant</h2>
         <p className="text-sm text-[var(--gray-text)]">
           Ask the assistant to create, move, or update cards.
         </p>
@@ -59,27 +57,30 @@ export const ChatPanel = ({
           aria-label="Chat history"
           className="flex max-h-80 flex-col gap-2.5 overflow-y-auto rounded-xl border border-[var(--stroke)] bg-[var(--surface)] p-3"
         >
-          {messages.map((message, index) => (
-            <div
-              key={`${message.role}-${index}`}
-              className={
-                message.role === "user"
-                  ? "max-w-[min(85%,75ch)] self-end rounded-2xl bg-[var(--primary-blue)] px-3.5 py-2.5 text-sm text-white"
-                  : "max-w-[min(85%,75ch)] self-start rounded-2xl border border-[var(--stroke)] bg-white px-3.5 py-2.5 text-sm text-[var(--navy-dark)]"
-              }
-            >
-              <p
-                className={`text-[11px] font-semibold ${
-                  message.role === "user" ? "text-white/70" : "text-[var(--gray-text)]"
-                }`}
+          {messages.map(({ role, content }, index) => {
+            const isUser = role === "user";
+            return (
+              <div
+                key={index}
+                className={clsx(
+                  "max-w-[min(85%,75ch)] rounded-2xl px-3.5 py-2.5 text-sm",
+                  isUser
+                    ? "self-end bg-[var(--primary-blue)] text-white"
+                    : "self-start border border-[var(--stroke)] bg-white text-[var(--navy-dark)]"
+                )}
               >
-                {message.role === "user" ? "You" : "Assistant"}
-              </p>
-              <p className={message.role === "user" ? "mt-1 whitespace-pre-wrap break-words text-white" : "mt-1 whitespace-pre-wrap break-words text-[var(--navy-dark)]"}>
-                {message.content}
-              </p>
-            </div>
-          ))}
+                <p
+                  className={clsx(
+                    "text-[11px] font-semibold",
+                    isUser ? "text-white/70" : "text-[var(--gray-text)]"
+                  )}
+                >
+                  {isUser ? "You" : "Assistant"}
+                </p>
+                <p className="mt-1 whitespace-pre-wrap break-words">{content}</p>
+              </div>
+            );
+          })}
         </div>
       ) : null}
 

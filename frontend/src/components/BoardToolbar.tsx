@@ -1,6 +1,6 @@
 import { Columns3, History, Settings } from "lucide-react";
 import { EMPTY_FILTER, PRIORITIES, type BoardData, type CardFilter } from "@/lib/kanban";
-import { input, secondaryButton } from "@/lib/ui";
+import { input, pageHeading, secondaryButton } from "@/lib/ui";
 
 type BoardToolbarProps = {
   board: BoardData;
@@ -60,9 +60,7 @@ export const BoardToolbar = ({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 basis-60">
-          <h1 className="break-words font-display text-xl font-semibold text-[var(--navy-dark)]">
-            {board.title}
-          </h1>
+          <h1 className={`${pageHeading} break-words`}>{board.title}</h1>
           {board.description ? (
             <p className="break-words text-sm text-[var(--gray-text)]">{board.description}</p>
           ) : null}

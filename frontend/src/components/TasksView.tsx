@@ -1,26 +1,18 @@
 import clsx from "clsx";
+import { LoadError } from "@/components/LoadError";
 import { fetchTasks } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 import { formatDate, isOverdue } from "@/lib/kanban";
 import { boardHref } from "@/lib/route";
-import { errorText, panel, priorityColors, secondaryButton } from "@/lib/ui";
+import { pageHeading, panel, priorityColors } from "@/lib/ui";
 
 export const TasksView = () => {
   const { data: tasks, error, reload } = useLoad(fetchTasks, "Unable to load your tasks.");
 
   return (
     <>
-      <h1 className="font-display text-xl font-semibold text-[var(--navy-dark)]">My tasks</h1>
-      {error ? (
-        <div className="flex items-center gap-4">
-          <p role="alert" className={errorText}>
-            {error}
-          </p>
-          <button type="button" onClick={() => void reload()} className={secondaryButton}>
-            Retry
-          </button>
-        </div>
-      ) : null}
+      <h1 className={pageHeading}>My tasks</h1>
+      {error ? <LoadError message={error} onRetry={reload} /> : null}
       {tasks?.length === 0 ? (
         <p className="text-sm text-[var(--gray-text)]">
           Nothing to do. Unfinished cards assigned to you on any board appear here.

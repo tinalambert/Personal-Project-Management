@@ -9,7 +9,35 @@ import { TasksView } from "@/components/TasksView";
 import { UsersView } from "@/components/UsersView";
 import { Workspace } from "@/components/Workspace";
 import { fetchMe, logout, SIGNED_OUT_EVENT, type User } from "@/lib/api";
-import { navigate, useRoute } from "@/lib/route";
+import { navigate, useRoute, type Route } from "@/lib/route";
+
+type CurrentViewProps = {
+  route: Route;
+  user: User;
+  onUserChange: (user: User) => void;
+};
+
+const CurrentView = ({ route, user, onUserChange }: CurrentViewProps) => {
+  switch (route.page) {
+    case "board":
+      return (
+        <Workspace
+          key={route.boardId}
+          user={user}
+          boardId={route.boardId}
+          openCardId={route.cardId}
+        />
+      );
+    case "tasks":
+      return <TasksView />;
+    case "account":
+      return <AccountView user={user} onUserChange={onUserChange} />;
+    case "users":
+      return user.isAdmin ? <UsersView currentUserId={user.id} /> : <BoardList />;
+    case "boards":
+      return <BoardList />;
+  }
+};
 
 export default function Home() {
   // Undefined until the server says whether there is a session.
@@ -43,22 +71,7 @@ export default function Home() {
 
   return (
     <AppShell user={user} route={route} onLogout={handleLogout}>
-      {route.page === "board" ? (
-        <Workspace
-          key={route.boardId}
-          user={user}
-          boardId={route.boardId}
-          openCardId={route.cardId}
-        />
-      ) : route.page === "tasks" ? (
-        <TasksView />
-      ) : route.page === "account" ? (
-        <AccountView user={user} onUserChange={setUser} />
-      ) : route.page === "users" && user.isAdmin ? (
-        <UsersView currentUserId={user.id} />
-      ) : (
-        <BoardList />
-      )}
+      <CurrentView route={route} user={user} onUserChange={setUser} />
     </AppShell>
   );
 }

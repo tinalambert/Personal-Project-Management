@@ -1,10 +1,11 @@
 import secrets
 import sqlite3
 import time
+from typing import Annotated
 
 from fastapi import Cookie, Depends, HTTPException, Response
 
-from backend.app.database import get_db
+from backend.app.database import Database
 from backend.app.security import hash_token
 
 SESSION_COOKIE = "pm_session"
@@ -37,8 +38,8 @@ def end_sessions(connection: sqlite3.Connection, user_id: int) -> None:
 
 
 def current_user(
-    pm_session: str = Cookie(default=""),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: Database,
+    pm_session: Annotated[str, Cookie()] = "",
 ) -> sqlite3.Row:
     user = connection.execute(
         """
@@ -53,7 +54,10 @@ def current_user(
     return user
 
 
-def current_admin(user: sqlite3.Row = Depends(current_user)) -> sqlite3.Row:
+CurrentUser = Annotated[sqlite3.Row, Depends(current_user)]
+
+
+def current_admin(user: CurrentUser) -> sqlite3.Row:
     if not user["is_admin"]:
         raise HTTPException(status_code=403, detail="Administrators only.")
     return user

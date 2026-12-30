@@ -8,7 +8,16 @@ import {
 } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { NAME_MAX, PASSWORD_MIN } from "@/lib/kanban";
-import { errorText, fieldLabel, heading, input, panel, primaryButton, secondaryButton } from "@/lib/ui";
+import {
+  errorText,
+  fieldLabel,
+  heading,
+  input,
+  pageHeading,
+  panel,
+  primaryButton,
+  secondaryButton,
+} from "@/lib/ui";
 
 type AccountViewProps = { user: User; onUserChange: (user: User) => void };
 
@@ -47,7 +56,7 @@ export const AccountView = ({ user, onUserChange }: AccountViewProps) => {
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
-      <h1 className="font-display text-xl font-semibold text-[var(--navy-dark)]">Account</h1>
+      <h1 className={pageHeading}>Account</h1>
       {error ? (
         <p role="alert" className={errorText}>
           {error}

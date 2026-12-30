@@ -1,9 +1,10 @@
 import type { FormEvent } from "react";
+import { LoadError } from "@/components/LoadError";
 import { createBoard, fetchBoards } from "@/lib/api";
 import { useAction, useLoad } from "@/lib/hooks";
 import { BOARD_TITLE_MAX, CARD_DETAILS_MAX } from "@/lib/kanban";
 import { boardHref, navigate } from "@/lib/route";
-import { errorText, heading, input, panel, primaryButton, secondaryButton } from "@/lib/ui";
+import { errorText, heading, input, pageHeading, panel, primaryButton } from "@/lib/ui";
 
 export const BoardList = () => {
   const { data: boards, error: loadError, reload } = useLoad(
@@ -26,17 +27,8 @@ export const BoardList = () => {
 
   return (
     <>
-      <h1 className="font-display text-xl font-semibold text-[var(--navy-dark)]">Boards</h1>
-      {loadError ? (
-        <div className="flex items-center gap-4">
-          <p role="alert" className={errorText}>
-            {loadError}
-          </p>
-          <button type="button" onClick={() => void reload()} className={secondaryButton}>
-            Retry
-          </button>
-        </div>
-      ) : null}
+      <h1 className={pageHeading}>Boards</h1>
+      {loadError ? <LoadError message={loadError} onRetry={reload} /> : null}
       {boards ? (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {boards.map((board) => (

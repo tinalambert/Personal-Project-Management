@@ -1,3 +1,4 @@
+import re
 import time
 
 import pytest
@@ -50,11 +51,8 @@ def test_every_api_route_requires_a_session(anonymous):
     for path, operations in app.openapi()["paths"].items():
         if not path.startswith("/api/") or path in public:
             continue
+        url = re.sub(r"\{\w+\}", "1", path)
         for method in operations:
-            url = path
-            for name in ("board_id", "member_id", "user_id", "column_id", "card_id",
-                         "label_id", "comment_id", "item_id"):
-                url = url.replace(f"{{{name}}}", "1")
             assert anonymous.request(method, url, json={}).status_code == 401, url
             checked += 1
     assert checked > 25

@@ -8,9 +8,7 @@ import { UsersView } from "@/components/UsersView";
 import { SIGNED_OUT_EVENT, type User } from "@/lib/api";
 import { daysFromToday } from "@/lib/kanban";
 import { mockServer, noContent, rejected, serverError, user } from "@/test/data";
-
-const click = (name: string | RegExp) =>
-  userEvent.click(screen.getByRole("button", { name }));
+import { click } from "@/test/workspace";
 
 describe("BoardList", () => {
   it("creates a board and opens it", async () => {

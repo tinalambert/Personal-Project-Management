@@ -1,16 +1,7 @@
 import { useCallback, useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { CardDiscussion } from "@/components/CardDiscussion";
 import { confirmDiscard, Dialog } from "@/components/Dialog";
-import {
-  addChecklistItem,
-  addComment,
-  deleteChecklistItem,
-  deleteComment,
-  fetchDiscussion,
-  updateCard,
-  updateChecklistItem,
-  type CardFields,
-} from "@/lib/api";
+import { fetchDiscussion, updateCard, type CardFields } from "@/lib/api";
 import { useAction, useLoad } from "@/lib/hooks";
 import {
   CARD_DETAILS_MAX,
@@ -19,15 +10,7 @@ import {
   type BoardData,
   type Card,
 } from "@/lib/kanban";
-import {
-  fieldLabel,
-  heading,
-  iconButton,
-  input,
-  labelColors,
-  primaryButton,
-  secondaryButton,
-} from "@/lib/ui";
+import { fieldLabel, input, labelColors, primaryButton, secondaryButton } from "@/lib/ui";
 
 type CardDialogProps = {
   board: BoardData;
@@ -94,17 +77,6 @@ export const CardDialog = ({ board, card, userId, onSaved, onClose }: CardDialog
       await action();
       await Promise.all([reload(), onSaved()]);
     }, "Unable to save the change.");
-
-  const submitText =
-    (action: (text: string) => Promise<unknown>) =>
-    async (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      const element = event.currentTarget;
-      const text = String(new FormData(element).get("text")).trim();
-      if (text && (await changeDiscussion(() => action(text)))) {
-        element.reset();
-      }
-    };
 
   return (
     <Dialog
@@ -230,110 +202,15 @@ export const CardDialog = ({ board, card, userId, onSaved, onClose }: CardDialog
       </form>
 
       {discussion ? (
-        <div className="mt-6 flex flex-col gap-6 border-t border-[var(--stroke)] pt-5">
-          <section aria-label="Checklist" className="flex flex-col gap-2">
-            <h3 className={heading}>Checklist</h3>
-            <ul>
-              {discussion.checklist.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-2">
-                  <label className="flex min-w-0 items-center gap-2 py-1 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={item.done}
-                      disabled={!canEdit || isBusy}
-                      onChange={() =>
-                        void changeDiscussion(() => updateChecklistItem(item.id, !item.done))
-                      }
-                    />
-                    <span
-                      className={`min-w-0 break-words ${item.done ? "text-[var(--gray-text)] line-through" : ""}`}
-                    >
-                      {item.text}
-                    </span>
-                  </label>
-                  {canEdit ? (
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void changeDiscussion(() => deleteChecklistItem(item.id))}
-                      className={iconButton}
-                      aria-label={`Delete item ${item.text}`}
-                      title="Delete"
-                    >
-                      <X size={14} aria-hidden />
-                    </button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-            {canEdit ? (
-              <form
-                onSubmit={submitText((text) => addChecklistItem(card.id, text))}
-                className="flex gap-2"
-              >
-                <input
-                  name="text"
-                  aria-label="New checklist item"
-                  placeholder="Add an item"
-                  maxLength={CARD_TITLE_MAX}
-                  className={`${input} flex-1`}
-                />
-                <button type="submit" disabled={isBusy} className={secondaryButton}>
-                  Add item
-                </button>
-              </form>
-            ) : null}
-          </section>
-
-          <section aria-label="Comments" className="flex flex-col gap-3">
-            <h3 className={heading}>Comments</h3>
-            <ul className="flex flex-col gap-3">
-              {discussion.comments.map((comment) => (
-                <li key={comment.id} className="rounded-xl bg-[var(--surface)] p-3 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs text-[var(--gray-text)]">
-                      <strong className="text-[var(--navy-dark)]">
-                        {comment.author ?? "Deleted user"}
-                      </strong>{" "}
-                      {new Date(comment.createdAt).toLocaleString()}
-                    </p>
-                    {canEdit && (comment.authorId === userId || board.role === "owner") ? (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void changeDiscussion(() => deleteComment(comment.id))}
-                        className={iconButton}
-                        aria-label="Delete comment"
-                        title="Delete"
-                      >
-                        <X size={14} aria-hidden />
-                      </button>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 whitespace-pre-wrap break-words">{comment.body}</p>
-                </li>
-              ))}
-            </ul>
-            {canEdit ? (
-              <form
-                onSubmit={submitText((text) => addComment(card.id, text))}
-                className="flex items-end gap-2"
-              >
-                <textarea
-                  name="text"
-                  aria-label="New comment"
-                  placeholder="Write a comment"
-                  rows={2}
-                  maxLength={CARD_DETAILS_MAX}
-                  className={`${input} flex-1`}
-                />
-                <button type="submit" disabled={isBusy} className={secondaryButton}>
-                  Comment
-                </button>
-              </form>
-            ) : null}
-          </section>
-        </div>
+        <CardDiscussion
+          cardId={card.id}
+          discussion={discussion}
+          canEdit={canEdit}
+          isOwner={board.role === "owner"}
+          userId={userId}
+          isBusy={isBusy}
+          onChange={changeDiscussion}
+        />
       ) : null}
     </Dialog>
   );
