@@ -65,6 +65,14 @@ Database = Annotated[sqlite3.Connection, Depends(get_db)]
 
 
 @contextmanager
+def read_transaction(connection: sqlite3.Connection) -> Generator[None, None, None]:
+    # Several reads in one transaction all see the same state of the database.
+    with connection:
+        connection.execute("BEGIN")
+        yield
+
+
+@contextmanager
 def write_transaction(connection: sqlite3.Connection) -> Generator[None, None, None]:
     # Take the write lock before reading, so changes never use a stale order.
     with connection:

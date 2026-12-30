@@ -1,8 +1,10 @@
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from backend.app.database import connect_db
+from backend.app.database import connect_db, get_database_path, get_db
+from backend.app.main import app
 
 HUGE = 10**30
 
@@ -35,6 +37,38 @@ def test_board_reads_work_concurrently(client):
         )
 
     assert all(response.status_code == 200 for response in responses)
+
+
+def test_board_read_ignores_changes_made_during_it(client, monkeypatch):
+    label = client.post("/api/boards/1/labels", json={"name": "Bug", "color": "blue"})
+    assert label.status_code == 201
+
+    def add_labelled_card(statement):
+        """Add a card just before its board's card labels are read."""
+        if "FROM card_labels" not in statement:
+            return
+        writer = sqlite3.connect(get_database_path(), timeout=0)
+        try:
+            with writer:
+                card_id = writer.execute(
+                    "INSERT INTO cards (column_id, title, details, position)"
+                    " VALUES (1, 'Late', '', 99)"
+                ).lastrowid
+                writer.execute(
+                    "INSERT INTO card_labels (card_id, label_id) VALUES (?, ?)",
+                    (card_id, label.json()["id"]),
+                )
+        finally:
+            writer.close()
+
+    def traced_db():
+        connection = connect_db()
+        connection.set_trace_callback(add_labelled_card)
+        yield connection
+        connection.close()
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, traced_db)
+    assert len(get_board(client)["cards"]) == 8
 
 
 def test_multiple_boards(client):

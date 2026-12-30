@@ -10,7 +10,7 @@ from backend.app.ai import request_openrouter
 from backend.app.ai_actions import apply_chat_actions
 from backend.app.auth import CurrentUser
 from backend.app.boards import fetch_board_payload
-from backend.app.database import Database, write_transaction
+from backend.app.database import Database, read_transaction, write_transaction
 from backend.app.models import MAX_ACTIONS, ChatRequest, Id, StructuredChatOutput
 
 router = APIRouter()
@@ -104,8 +104,9 @@ async def chat(
 ) -> dict:
     # SQLite calls block, so they run outside the event loop.
     def load_board() -> dict:
-        access = board_access(connection, user["id"], board_id, "editor")
-        return fetch_board_payload(connection, board_id, access.role)
+        with read_transaction(connection):
+            access = board_access(connection, user["id"], board_id, "editor")
+            return fetch_board_payload(connection, board_id, access.role)
 
     def apply_actions(output: StructuredChatOutput) -> None:
         with write_transaction(connection):

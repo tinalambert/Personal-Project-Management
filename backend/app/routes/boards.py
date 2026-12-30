@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException
 from backend.app import boards
 from backend.app.access import board_access, board_role, item_access, log_activity
 from backend.app.auth import CurrentUser
-from backend.app.database import Database, write_transaction
+from backend.app.database import Database, read_transaction, write_transaction
 from backend.app.models import (
     BoardCreate,
     BoardUpdate,
@@ -47,8 +47,9 @@ def fetch_board(
     user: CurrentUser,
     connection: Database,
 ) -> dict:
-    access = board_access(connection, user["id"], board_id, "viewer")
-    return boards.fetch_board_payload(connection, board_id, access.role)
+    with read_transaction(connection):
+        access = board_access(connection, user["id"], board_id, "viewer")
+        return boards.fetch_board_payload(connection, board_id, access.role)
 
 
 @router.patch("/boards/{board_id}", status_code=204)

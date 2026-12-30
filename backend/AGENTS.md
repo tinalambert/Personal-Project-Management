@@ -20,4 +20,5 @@ Use `PM_DATABASE_PATH` to override the local default database path. The Docker i
 stores data at `/data/kanban.sqlite3`; the start scripts mount the persistent `pm-data`
 volume there. Keep endpoint logic small, check access with `board_access` or `item_access`
 inside the same `write_transaction` as the change, and add a migration for every schema change.
+Wrap related reads in `read_transaction`, so that they see the same state of the database.
 Requests use snake_case fields, and responses use camelCase.
