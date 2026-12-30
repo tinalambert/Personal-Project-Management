@@ -16,6 +16,7 @@ import {
   CARD_DETAILS_MAX,
   LABEL_COLORS,
   NAME_MAX,
+  NOT_BLANK,
   type BoardData,
   type LabelColor,
   type Role,
@@ -92,6 +93,8 @@ export const BoardSettings = ({ board, userId, onSaved, onClose }: BoardSettings
                 name="title"
                 defaultValue={board.title}
                 maxLength={BOARD_TITLE_MAX}
+                pattern={NOT_BLANK}
+                title="Enter a title"
                 className={input}
                 required
               />
@@ -168,6 +171,8 @@ export const BoardSettings = ({ board, userId, onSaved, onClose }: BoardSettings
                 aria-label="Username to add"
                 placeholder="Username"
                 autoComplete="off"
+                pattern={NOT_BLANK}
+                title="Enter a username"
                 className={`${input} flex-1 basis-40`}
                 required
               />
@@ -221,6 +226,8 @@ export const BoardSettings = ({ board, userId, onSaved, onClose }: BoardSettings
                 aria-label="Label name"
                 placeholder="Label name"
                 maxLength={NAME_MAX}
+                pattern={NOT_BLANK}
+                title="Enter a name"
                 className={`${input} flex-1 basis-40`}
                 required
               />

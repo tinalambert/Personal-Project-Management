@@ -11,18 +11,23 @@ The frontend is a Next.js 16 / React 19 client for the project management app: a
 - `src/components/`
   - `AuthForm`, `AppShell` (header and navigation), `Backdrop`
   - `BoardList`, `TasksView`, `UsersView`, `AccountView`: one per view
-  - `Workspace`: owns one board's data, saves, chat and dialogs
+  - `LoadError`: load error with a Retry button
+  - `Workspace`: one open board, with its filters, chat and dialogs
   - `BoardToolbar`: board heading, filters and buttons
   - `KanbanBoard`, `KanbanColumn`, `ColumnMenu`, `KanbanCard`, `KanbanCardPreview`, `NewCardForm`: the board and drag and drop
   - `Dialog`, and the `CardDialog`, `BoardSettings` and `ActivityDialog` built on it
+  - `CardDiscussion`: the checklist and comments in `CardDialog`
   - `ChatPanel`
 - `src/lib/`
   - `kanban.ts`: board types, input limits, filters, dates, id prefixes, and card movement
   - `api.ts`: one function per backend endpoint, and `toBoardData`
   - `hooks.ts`: `useLoad` for a view's data, `useAction` for a form's busy and error state
+  - `useBoard.ts`: loads one board, saves changes one at a time, and reloads
+  - `useChat.ts`: chat messages, sending and errors
   - `route.ts`: URL hash routes
   - `ui.ts`: shared Tailwind class names
 - `src/test/data.ts`: test data and `mockServer`, which replaces `fetch`.
+- `src/test/workspace.tsx`: opens a board in `Workspace` for component tests.
 - `tests/`: Playwright tests. `fixtures.ts` creates a temporary account for each test.
 
 ## Runtime state

@@ -25,6 +25,21 @@ describe("board settings", () => {
     );
   });
 
+  it("does not send blank names", async () => {
+    const server = await openSettings();
+    for (const [field, button, route] of [
+      ["Title", "Save details", "PATCH /api/boards/1"],
+      ["Username to add", "Add member", "POST /api/boards/1/members"],
+      ["Label name", "Add label", "POST /api/boards/1/labels"],
+    ] as const) {
+      server.routes[route] = noContent;
+      await userEvent.clear(screen.getByLabelText(field));
+      await userEvent.type(screen.getByLabelText(field), "  ");
+      await click(button);
+      expect(server.bodies(route)).toEqual([]);
+    }
+  });
+
   it("asks before closing with unsaved text", async () => {
     await openSettings();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);

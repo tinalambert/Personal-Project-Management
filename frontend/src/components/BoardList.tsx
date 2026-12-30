@@ -2,7 +2,7 @@ import type { FormEvent } from "react";
 import { LoadError } from "@/components/LoadError";
 import { createBoard, fetchBoards } from "@/lib/api";
 import { useAction, useLoad } from "@/lib/hooks";
-import { BOARD_TITLE_MAX, CARD_DETAILS_MAX } from "@/lib/kanban";
+import { BOARD_TITLE_MAX, CARD_DETAILS_MAX, NOT_BLANK } from "@/lib/kanban";
 import { boardHref, navigate } from "@/lib/route";
 import { errorText, heading, input, pageHeading, panel, primaryButton } from "@/lib/ui";
 
@@ -73,7 +73,7 @@ export const BoardList = () => {
           aria-label="Board title"
           placeholder="Title"
           maxLength={BOARD_TITLE_MAX}
-          pattern=".*\S.*"
+          pattern={NOT_BLANK}
           title="Enter a title"
           className={`${input} flex-1 basis-48`}
           required

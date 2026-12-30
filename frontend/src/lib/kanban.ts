@@ -7,6 +7,9 @@ export const BOARD_TITLE_MAX = 100;
 export const NAME_MAX = 60;
 export const PASSWORD_MIN = 8;
 
+// Input pattern that rejects text made only of spaces.
+export const NOT_BLANK = ".*\\S.*";
+
 // Input attributes for choosing a username.
 export const USERNAME_RULES = {
   pattern: "[a-zA-Z0-9_.\\-]{3,30}",

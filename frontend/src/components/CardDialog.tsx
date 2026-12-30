@@ -6,6 +6,7 @@ import { useAction, useLoad } from "@/lib/hooks";
 import {
   CARD_DETAILS_MAX,
   CARD_TITLE_MAX,
+  NOT_BLANK,
   PRIORITIES,
   type BoardData,
   type Card,
@@ -94,7 +95,7 @@ export const CardDialog = ({ board, card, userId, onSaved, onClose }: CardDialog
               onChange={(event) => set({ title: event.target.value })}
               aria-label="Card title"
               maxLength={CARD_TITLE_MAX}
-              pattern=".*\S.*"
+              pattern={NOT_BLANK}
               title="Enter a title"
               className={input}
               required

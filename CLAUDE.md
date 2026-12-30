@@ -51,7 +51,7 @@ FastAPI serves both `/api/*` and the Next.js static export (`frontend/out`), so 
 
 **Views:** The app is one static page, so the current view is in the URL hash (`lib/route.ts`), including the open card (`#/boards/1/cards/2`).
 
-**State flow:** `page.tsx` holds the signed-in user and picks the view. `Workspace` owns one board and its chat. `KanbanBoard` applies moves, renames and card deletes optimistically, then calls back into `Workspace`, where `saveChange` sends saves one at a time and reloads the board after the last one, on success and on failure. Only the latest board load is applied, so stale responses cannot overwrite newer changes. Dialogs save through `useAction`, show their own errors, and then reload the board. Forms close only once a save succeeds.
+**State flow:** `page.tsx` holds the signed-in user and picks the view. `Workspace` shows one board and its chat, whose state is in `lib/useBoard.ts` and `lib/useChat.ts`. `KanbanBoard` applies moves, renames and card deletes optimistically, then calls back into `Workspace`, which saves through `saveChange` in `useBoard`. It sends saves one at a time and reloads the board after the last one, on success and on failure. Only the latest board load is applied, so stale responses cannot overwrite newer changes. Dialogs save through `useAction`, show their own errors, and then reload the board. Forms close only once a save succeeds.
 
 **Drag and drop:** `detectCollisions` in `KanbanBoard` returns nothing when the pointer is outside every column, which cancels the move. The active card stays in collision detection so that dropping it in place is a no-op.
 
